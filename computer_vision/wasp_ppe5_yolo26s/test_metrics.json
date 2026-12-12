@@ -1,0 +1,20 @@
+{
+  "model": "yolo26s",
+  "mAP50": 0.8559,
+  "mAP50-95": 0.6561,
+  "precision": 0.9084,
+  "recall": 0.7919,
+  "per_class_mAP50-95": {
+    "person": 0.7601,
+    "helmet": 0.706,
+    "vest": 0.7661,
+    "goggles": 0.5428,
+    "gloves": 0.5056
+  },
+  "speed_ms_per_img_gpu": {
+    "preprocess": 1.1962915135746148,
+    "inference": 6.03253277036218,
+    "loss": 0.0007958280542678294,
+    "postprocess": 1.2343403088234164
+  }
+}
