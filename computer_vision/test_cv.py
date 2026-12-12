@@ -14,7 +14,7 @@ from ultralytics import YOLO
 HERE = Path(__file__).parent
 
 # ===== SETTINGS =====
-MODEL_PATH = HERE / "wasp_ppe5_yolo26n" / "ppe5_yolo26n_openvino_model"  # or .../ppe5_yolo26n.pt (slower on CPU)
+MODEL_PATH = HERE / "wasp_ppe5_yolo26s" / "ppe5_yolo26s_openvino_model"
 CAMERA = 0          # 0 = laptop webcam, 1 = USB camera
 CONF = 0.35         # lower = catches more gloves/goggles but more false boxes; higher = stricter
 IMGSZ = 640         # must match training size
