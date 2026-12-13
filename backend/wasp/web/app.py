@@ -33,10 +33,15 @@ def create_app(ctx: AppContext) -> Flask:
     @app.route("/video_feed")
     def video_feed():
         def generate():
+            last_id = None
             while True:
-                frame = store.frame()
+                frame, frame_id = store.frame_with_id()
+                if frame_id == last_id:
+                    time.sleep(0.01)
+                    continue
+                last_id = frame_id
                 if frame is not None:
-                    ret, buffer = cv2.imencode(".jpg", frame)
+                    ret, buffer = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 80])
                     if ret:
                         yield b"--frame\r\nContent-Type: image/jpeg\r\n\r\n" + buffer.tobytes() + b"\r\n"
                 time.sleep(0.05)

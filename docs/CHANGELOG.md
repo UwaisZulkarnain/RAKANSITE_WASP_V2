@@ -1,5 +1,9 @@
 # WASP changelog
 
+## Unreleased
+
+- Refined CV checks with pose-based body points, tracking, state smoothing, framing fixes and on-screen guidance. Added MJPG capture handling and private clip evaluation tools.
+
 ## v2.0.0b2 (Dec 2026)
 
 - Switched to Bon's YOLO26s PPE model at 640 px with a gloves hand zone; boots are no longer detected.

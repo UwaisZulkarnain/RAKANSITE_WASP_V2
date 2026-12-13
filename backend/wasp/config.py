@@ -51,6 +51,18 @@ class Config:
     model_path: Path
     cv_conf: float
     cv_imgsz: int
+    cv_use_pose: bool
+    cv_pose_model: Path
+    cv_half: bool
+    cv_track: bool
+    cam_width: int
+    cam_height: int
+    cam_fps: int
+    cv_class_conf: dict
+    cv_kp_conf: float
+    cv_min_person_px: int
+    cv_smooth_frames: int
+    cv_worn_ratio: float
     model_label: str
     camera_indices: tuple
     use_xiao_cam: bool
@@ -91,6 +103,15 @@ def load_config() -> Config:
         "WASP_MODEL",
         "computer_vision/wasp_ppe5_yolo26s/ppe5_yolo26s.pt",
     )
+    class_conf_raw = _env(
+        "WASP_CV_CLASS_CONF",
+        "person=0.45,helmet=0.45,vest=0.45,goggles=0.35,gloves=0.30,boots=0.35",
+    )
+    cv_class_conf = {
+        name.strip(): float(value.strip())
+        for name, value in (entry.split("=", 1) for entry in class_conf_raw.split(",") if "=" in entry)
+    }
+    cv_conf = min(cv_class_conf.values())
     return Config(
         base_dir=BASE_DIR,
         db_path=data_dir / ("wasp_sim.db" if simulate_cv else "wasp.db"),
@@ -106,8 +127,20 @@ def load_config() -> Config:
         ingest_token=_env("WASP_INGEST_TOKEN", ""),
         cloud_enabled=_env("WASP_CLOUD", False, bool),
         model_path=model_path,
-        cv_conf=_env("WASP_CV_CONF", 0.35, float),
+        cv_conf=cv_conf,
         cv_imgsz=_env("WASP_CV_IMGSZ", 640, int),
+        cv_use_pose=_env("WASP_CV_POSE", True, bool),
+        cv_pose_model=BASE_DIR / _env("WASP_POSE_MODEL", "models/yolo26n-pose.pt"),
+        cv_half=_env("WASP_CV_HALF", True, bool),
+        cv_track=_env("WASP_CV_TRACK", True, bool),
+        cam_width=_env("WASP_CAM_WIDTH", 640, int),
+        cam_height=_env("WASP_CAM_HEIGHT", 480, int),
+        cam_fps=_env("WASP_CAM_FPS", 30, int),
+        cv_class_conf=cv_class_conf,
+        cv_kp_conf=_env("WASP_CV_KP_CONF", 0.5, float),
+        cv_min_person_px=_env("WASP_CV_MIN_PERSON_PX", 120, int),
+        cv_smooth_frames=_env("WASP_CV_SMOOTH_FRAMES", 10, int),
+        cv_worn_ratio=_env("WASP_CV_WORN_RATIO", 0.4, float),
         model_label=model_path.stem,
         camera_indices=_env("WASP_CAMERAS", (0, 1, 2), tuple),
         use_xiao_cam=_env("WASP_USE_XIAO_CAM", False, bool),

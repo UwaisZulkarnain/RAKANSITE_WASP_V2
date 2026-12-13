@@ -57,16 +57,25 @@ def build_state(ctx):
     for item in ("helmet", "vest", "goggles", "gloves", "boots"):
         if item not in supported:
             ppe_items[item] = "na"
-        elif not cv.get("online") or not persons:
+        elif not cv.get("online"):
+            ppe_items[item] = "unknown"
+        elif not persons or all(p.get("status") == "TOO_FAR" for p in persons):
             ppe_items[item] = "unknown"
         elif any(item in p.get("missing", []) for p in persons):
             ppe_items[item] = "missing"
-        else:
+        elif any(item in p.get("items", {}) and p["items"][item] == "worn" for p in persons):
             ppe_items[item] = "ok"
+        else:
+            ppe_items[item] = "unknown"
     compact_persons = [{
         "id": p["id"], "status": p["status"], "segment": p["segment"],
         "present": p["present"], "missing": p["missing"],
         "vest_unverified": p["vest_unverified"], "confidence": p["confidence"],
+        "items": p.get("items", {}),
+        "framing": p.get("framing", p["segment"]),
+        "too_far": p.get("too_far", False),
+        "track_id": p.get("track_id"),
+        "pose": p.get("pose", False),
     } for p in persons]
     cv_public = {**cv, "persons": compact_persons}
     cv_public.pop("bbox", None)

@@ -20,6 +20,7 @@ def generate(cfg, store, db) -> tuple[str, str | None]:
         sensor_data=legacy_sensor(store.sensor()),
         cv_state=legacy_cv(cv),
         db_path=str(cfg.db_path),
+        reports_dir=str(cfg.reports_dir),
         ml_result=decision.get("ml"),
     )
     return output_path.name, Path(screenshot).name if screenshot else None

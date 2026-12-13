@@ -17,13 +17,17 @@ def main():
         sensor = state.get("sensor") or {}
         ppe = state.get("ppe") or {}
         print(
-            "probe={} cv.online={} cv.source={} cv.model={} cv.fps={} "
+            "probe={} cv.online={} cv.source={} cv.model={} cv.fps={} cv.pose={} cv.guidance={} cv.timing={} cv.capture={} "
             "cv.classes={} ppe.items.boots={} comm.active_tier={} sensor.age_s={}".format(
                 index + 1,
                 cv.get("online"),
                 cv.get("source"),
                 cv.get("model"),
                 cv.get("fps"),
+                cv.get("pose"),
+                cv.get("guidance"),
+                cv.get("timing"),
+                cv.get("capture"),
                 sorted(cv.get("classes") or []),
                 (ppe.get("items") or {}).get("boots"),
                 comm.get("active_tier"),

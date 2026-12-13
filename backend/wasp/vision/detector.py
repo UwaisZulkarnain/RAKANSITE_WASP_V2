@@ -1,51 +1,18 @@
 import logging
-import subprocess
 import threading
 import time
 from datetime import datetime
+from time import perf_counter
 
-import cv2
-import numpy as np
 import torch
-from ultralytics import YOLO
 
-from wasp.vision.ppe import assess_person, get_effective_segment
+from wasp.vision.draw import draw_banner, draw_people, draw_status_bar, GREEN, RED, WHITE, YELLOW
+from wasp.vision.grabber import FrameGrabber
+from wasp.vision.gpu import GpuMonitor
+from wasp.vision.pipeline import PpePipeline
+
 
 log = logging.getLogger("wasp.cv")
-
-STATUS_FONT = cv2.FONT_HERSHEY_SIMPLEX
-WHITE = (230, 230, 230)
-YELLOW = (0, 196, 245)
-RED = (40, 40, 214)
-GREEN = (120, 200, 120)
-
-
-def draw_status_bar(frame, items):
-    h, w = frame.shape[:2]
-    scale = max(0.45, w / 1400)
-    thick = 1
-    bar_h = int(30 * scale / 0.45)
-    roi = frame[h - bar_h:h]
-    cv2.addWeighted(np.full_like(roi, 18), 0.78, roi, 0.22, 0, roi)
-    x = 10
-    baseline_y = h - int(bar_h * 0.32)
-    for text, color in items:
-        cv2.putText(frame, text, (x, baseline_y), STATUS_FONT, scale, color, thick, cv2.LINE_AA)
-        (tw, _), _ = cv2.getTextSize(text, STATUS_FONT, scale, thick)
-        x += tw + int(18 * scale / 0.45)
-    return frame
-
-
-def get_gpu_usage():
-    try:
-        result = subprocess.run(
-            ["nvidia-smi", "--query-gpu=utilization.gpu", "--format=csv,noheader,nounits"],
-            capture_output=True, text=True, timeout=0.5)
-        if result.returncode != 0:
-            return None
-        return int(float(result.stdout.strip().splitlines()[0]))
-    except Exception:
-        return None
 
 
 class Detector(threading.Thread):
@@ -53,118 +20,90 @@ class Detector(threading.Thread):
         super().__init__(daemon=True, name="cv")
         self.cfg = cfg
         self.store = store
-        self.cuda = torch.cuda.is_available()
-        self.model = YOLO(str(cfg.model_path))
-        if self.cuda:
-            self.model.to("cuda")
-        self.supported = set(self.model.names.values()) - {"person"}
-        self.store.set_cv({"classes": sorted(self.supported), "model": cfg.model_label})
-        log.info("CV classes: %s", ", ".join(sorted(self.supported)))
-
-    def _open_camera(self):
-        if self.cfg.use_xiao_cam:
-            cap = cv2.VideoCapture(self.cfg.xiao_stream_url)
-            if cap.isOpened():
-                return cap, "xiao"
-            cap.release()
-        for idx in self.cfg.camera_indices:
-            candidate = cv2.VideoCapture(idx, cv2.CAP_DSHOW)
-            candidate.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
-            candidate.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
-            if candidate.isOpened():
-                return candidate, f"webcam:{idx}"
-            candidate.release()
-        return None, None
+        self.pipeline = PpePipeline(cfg)
+        self.grabber = FrameGrabber(cfg)
+        self.gpu = GpuMonitor()
+        self.store.set_cv({
+            "classes": sorted(self.pipeline.supported),
+            "model": cfg.model_label,
+            "pose": self.pipeline.pose is not None,
+        })
 
     def run(self) -> None:
         if self.cfg.simulate_cv:
             from wasp.vision.simulate import CvSimulator
             CvSimulator(self.store).start()
             return
-        cap = None
-        source = None
-        frame_counter = 0
-        fps_start = time.time()
-        fps_counter = 0
+        self.grabber.start()
+        self.gpu.start()
+        last_fid = 0
+        fps_start = time.monotonic()
+        fps_count = 0
         rolling_fps = 0.0
-        last_retry = 0.0
-        last_summary = time.time()
+        last_summary = time.monotonic()
         while True:
-            if cap is None:
-                now = time.time()
-                if now - last_retry >= 30.0:
-                    last_retry = now
-                    cap, source = self._open_camera()
-                    if cap is None:
-                        self.store.set_cv({"online": False, "source": None})
-                    else:
-                        self.store.set_cv({"online": True, "source": source})
+            frame, fid, ts = self.grabber.latest()
+            if frame is None:
+                self.store.set_cv({"online": False, "source": None})
                 time.sleep(0.5)
                 continue
-            ret, frame = cap.read()
-            if not ret:
-                cap.release()
-                cap = None
-                self.store.set_cv({"online": False, "source": None})
+            if fid == last_fid:
+                time.sleep(0.002)
                 continue
-            frame_counter += 1
-            if not self.cuda and frame_counter % 2 != 0:
-                continue
-            try:
-                results = self.model(frame, conf=self.cfg.cv_conf, imgsz=self.cfg.cv_imgsz, verbose=False)
-                annotated = results[0].plot()
-                persons, ppe_items = [], []
-                for box in results[0].boxes:
-                    cls = int(box.cls[0])
-                    conf = float(box.conf[0])
-                    name = results[0].names[cls].lower()
-                    bbox = [round(v) for v in box.xyxy[0].tolist()]
-                    if name == "person":
-                        persons.append({"bbox": bbox, "confidence": round(conf, 2)})
-                    else:
-                        ppe_items.append({"class_name": name, "bbox": bbox})
-                person_outputs = []
-                for idx, person in enumerate(persons, start=1):
-                    p_box = person["bbox"]
-                    segment = get_effective_segment(p_box, frame.shape)
-                    result = assess_person(p_box, ppe_items, segment, self.supported)
-                    person_outputs.append({
-                        "id": f"P{idx}", "bbox": p_box, "confidence": person["confidence"],
-                        "segment": segment, "present": result["present"], "missing": result["missing"],
-                        "vest_unverified": result["vest_unverified"], "status": result["status"],
-                    })
-                fps_counter += 1
-                elapsed = time.time() - fps_start
-                if elapsed >= 1.0:
-                    rolling_fps = fps_counter / elapsed
-                    fps_counter = 0
-                    fps_start = time.time()
-                gpu = get_gpu_usage()
-                violations = sum(p["status"] == "VIOLATION" for p in person_outputs)
-                draw_status_bar(annotated, [
-                    (self.cfg.model_label.upper(), YELLOW),
-                    ("CUDA" if self.cuda else "CPU", GREEN if self.cuda else WHITE),
-                    (f"FPS {rolling_fps:.1f}", WHITE),
-                    (f"GPU {gpu}%" if gpu is not None else "GPU --", WHITE),
-                    (f"PERSONS {len(person_outputs)}", WHITE),
-                    (f"VIOLATIONS {violations}", RED if violations else WHITE),
-                    (f"CONF {self.cfg.cv_conf}", WHITE),
-                    (f"{self.cfg.cv_imgsz}PX", WHITE),
-                ])
-                self.store.set_cv({
-                    "online": True, "person_count": len(person_outputs), "persons": person_outputs,
-                    "fps": round(rolling_fps, 1), "gpu": gpu, "classes": sorted(self.supported),
-                    "last_update": datetime.now().strftime("%H:%M:%S"), "source": source,
-                    "model": self.cfg.model_label,
-                })
-                self.store.set_frame(annotated)
-                if time.time() - last_summary >= 5.0:
-                    log.info(
-                        "cv model=%s fps=%.1f persons=%d violations=%d",
-                        self.cfg.model_label, rolling_fps,
-                        len(person_outputs), violations,
-                    )
-                    last_summary = time.time()
-            except Exception:
-                log.exception("frame processing failed")
-            time.sleep(0.01)
+            last_fid = fid
+            loop_t0 = perf_counter()
+            res = self.pipeline.run(frame, time.monotonic())
+            annotated = frame.copy()
+            draw_people(annotated, res.persons, res.items)
+            draw_banner(annotated, res.guidance)
+            fps_count += 1
+            elapsed = time.monotonic() - fps_start
+            if elapsed >= 1.0:
+                rolling_fps = fps_count / elapsed
+                fps_count = 0
+                fps_start = time.monotonic()
+            draw_t0 = perf_counter()
+            violations = sum(p["status"] == "VIOLATION" for p in res.persons)
+            draw_status_bar(annotated, [
+                (self.cfg.model_label.upper(), YELLOW),
+                ("CUDA" if torch.cuda.is_available() else "CPU", GREEN if torch.cuda.is_available() else WHITE),
+                ("POSE ON" if res.pose_active else "POSE OFF", GREEN if res.pose_active else WHITE),
+                ("FPS {:.1f}".format(rolling_fps), WHITE),
+                ("GPU {}%".format(self.gpu.value) if self.gpu.value is not None else "GPU --", WHITE),
+                ("PERSONS {}".format(len(res.persons)), WHITE),
+                ("VIOLATIONS {}".format(violations), RED if violations else WHITE),
+                ("CONF CLS {:.2f}".format(self.cfg.cv_conf), WHITE),
+                ("{}PX".format(self.cfg.cv_imgsz), WHITE),
+            ])
+            draw_ms = (perf_counter() - draw_t0) * 1000
+            capture = self.grabber.info()
+            timing = {
+                **res.timing,
+                "draw_ms": draw_ms,
+                "loop_ms": (perf_counter() - loop_t0) * 1000,
+                "frame_age_ms": (time.monotonic() - ts) * 1000,
+            }
+            self.store.set_cv({
+                "online": True,
+                "source": capture["source"],
+                "person_count": len(res.persons),
+                "persons": res.persons,
+                "guidance": res.guidance,
+                "fps": round(rolling_fps, 1),
+                "gpu": self.gpu.value,
+                "classes": sorted(self.pipeline.supported),
+                "model": self.cfg.model_label,
+                "pose": res.pose_active,
+                "timing": timing,
+                "capture": capture,
+                "last_update": datetime.now().strftime("%H:%M:%S"),
+            })
+            self.store.set_frame(annotated, fid)
+            if time.monotonic() - last_summary >= 5.0:
+                log.info(
+                    "cv model=%s pose=%s fps=%.1f ppe=%.1fms pose=%.1fms logic=%.1fms draw=%.1fms capture=%.1ffps(%s) persons=%d guidance=%s",
+                    self.cfg.model_label, "on" if res.pose_active else "off", rolling_fps,
+                    timing["ppe_ms"], timing["pose_ms"], timing["logic_ms"], draw_ms,
+                    capture["fps_actual"], capture["fourcc"], len(res.persons), res.guidance["code"],
+                )
+                last_summary = time.monotonic()

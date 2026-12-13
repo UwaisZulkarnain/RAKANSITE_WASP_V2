@@ -245,6 +245,11 @@ function renderDecision(state) {
 function renderPeople(state) {
   const cv = state.cv || {};
   const list = document.getElementById("people-list");
+  const guidance = cv.guidance || {};
+  const guidanceEl = document.getElementById("people-guidance");
+  guidanceEl.hidden = !guidance.text || guidance.level === "none";
+  guidanceEl.textContent = guidance.text || "";
+  guidanceEl.className = "people-guidance " + (guidance.level || "");
   clearChildren(list);
   if (!cv.online) {
     const empty = document.createElement("div"); empty.className = "empty"; empty.textContent = "Camera offline"; list.appendChild(empty); return;
@@ -258,11 +263,26 @@ function renderPeople(state) {
     const id = document.createElement("span"); id.textContent = p.id;
     const status = document.createElement("span");
     status.textContent = p.status;
-    status.className = "status-badge " + (p.status === "VIOLATION" ? "violation" : p.status === "WARN" ? "warn" : "safe");
+    status.className = "status-badge " + (p.status === "VIOLATION" ? "violation" : p.status === "WARN" ? "warn" : p.status === "TOO_FAR" ? "stale" : "safe");
     head.appendChild(id); head.appendChild(status); card.appendChild(head);
-    const segment = document.createElement("div"); segment.textContent = "Segment: " + p.segment; card.appendChild(segment);
-    p.present.forEach((item) => { const chip = document.createElement("span"); chip.className = "chip"; chip.textContent = item; card.appendChild(chip); });
-    p.missing.forEach((item) => { const chip = document.createElement("span"); chip.className = "chip missing " + (item === "helmet" || item === "vest" ? "primary" : "secondary"); chip.textContent = item; card.appendChild(chip); });
+    if (p.too_far) {
+      const far = document.createElement("div"); far.className = "empty"; far.textContent = "Too far to check"; card.appendChild(far); list.appendChild(card); return;
+    }
+    const framing = p.framing || p.segment;
+    const framingText = framing === "head" ? "Close-up" : framing === "torso" ? "Waist-up" : "Full body";
+    const segment = document.createElement("div");
+    segment.textContent = framingText + (p.pose ? " · pose" : "");
+    card.appendChild(segment);
+    ["helmet", "vest", "goggles", "gloves", "boots"].forEach((item) => {
+      const state = (p.items || {})[item];
+      if (!state || state === "na") return;
+      const chip = document.createElement("span");
+      chip.className = "chip";
+      if (state === "missing") chip.className += " missing " + (item === "helmet" || item === "vest" ? "primary" : "secondary");
+      if (state === "not_visible") chip.className += " not-visible";
+      chip.textContent = item + (state === "not_visible" ? " ?" : "");
+      card.appendChild(chip);
+    });
     list.appendChild(card);
   });
 }
@@ -296,7 +316,9 @@ function renderStatus(state) {
     " · boot " + (sensor.boot_id === undefined || sensor.boot_id === null ? "N/A" : ".." + String(sensor.boot_id).slice(-4)) +
     " · age " + (sensor.age_s === undefined || sensor.age_s === null ? "N/A" : sensor.age_s + "s") +
     " · src " + ((state.comm && state.comm.active_tier) || "offline") +
-    "   |   CAMERA " + (cv.source || "off") + " · " + modelLabel + " · FPS " + (cv.fps === undefined ? "0" : cv.fps) +
+    "   |   CAMERA " + (cv.source || "off") + " · " + modelLabel + " · " + (cv.pose ? "POSE ON" : "POSE OFF") +
+    " · CAP " + (((cv.capture || {}).fps_actual === undefined) ? "--" : (cv.capture || {}).fps_actual) + " " + (((cv.capture || {}).fourcc) || "--") +
+    " · FPS " + (cv.fps === undefined ? "0" : cv.fps) +
     " · GPU " + (cv.gpu === null || cv.gpu === undefined ? "--" : cv.gpu + "%") +
     "   |   v" + state.version);
 }

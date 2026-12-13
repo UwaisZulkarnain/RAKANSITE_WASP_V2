@@ -12,3 +12,4 @@ python-dotenv==1.2.4
 reportlab==5.1.3
 requests==2.34.2
 ultralytics==8.4.235
+lap==0.5.14
