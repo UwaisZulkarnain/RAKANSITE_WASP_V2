@@ -187,7 +187,7 @@ function renderEnv(state) {
 }
 
 function renderPpe(state) {
-  const names = ["helmet", "vest", "goggles", "boots", "gloves"];
+  const names = ["helmet", "vest", "goggles", "gloves", "boots"];
   const labels = { helmet: "Helmet", vest: "Vest", goggles: "Goggles", boots: "Boots", gloves: "Gloves" };
   const rows = document.getElementById("ppe-rows");
   clearChildren(rows);
@@ -290,12 +290,13 @@ function renderEvents(state) {
 
 function renderStatus(state) {
   const sensor = state.sensor || {}, cv = state.cv || {};
+  const modelLabel = (cv.model || (state.system && state.system.model) || "cv").toUpperCase();
   text("statusbar",
     "SENSOR seq " + (sensor.seq === undefined || sensor.seq === null ? "N/A" : sensor.seq) +
     " · boot " + (sensor.boot_id === undefined || sensor.boot_id === null ? "N/A" : ".." + String(sensor.boot_id).slice(-4)) +
     " · age " + (sensor.age_s === undefined || sensor.age_s === null ? "N/A" : sensor.age_s + "s") +
     " · src " + ((state.comm && state.comm.active_tier) || "offline") +
-    "   |   CAMERA " + (cv.source || "off") + " · FPS " + (cv.fps === undefined ? "0" : cv.fps) +
+    "   |   CAMERA " + (cv.source || "off") + " · " + modelLabel + " · FPS " + (cv.fps === undefined ? "0" : cv.fps) +
     " · GPU " + (cv.gpu === null || cv.gpu === undefined ? "--" : cv.gpu + "%") +
     "   |   v" + state.version);
 }

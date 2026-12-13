@@ -2,6 +2,8 @@
 
 ## v2.0.0b2 (Dec 2026)
 
+- Switched to Bon's YOLO26s PPE model at 640 px with a gloves hand zone; boots are no longer detected.
+- Added the webcam status bar showing model, CUDA/CPU, FPS, GPU, persons, violations, confidence and image size.
 - Moved to a single laptop with a modular Python backend.
 - Added XIAO ESP32-S3 LAN, serial and Supabase cloud tiers with first-copy-wins delivery.
 - Added XIAO status LED and dashboard mode control for AUTO, LAN, CLOUD and SERIAL.

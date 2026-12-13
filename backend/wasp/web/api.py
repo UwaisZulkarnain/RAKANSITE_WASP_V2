@@ -54,7 +54,7 @@ def build_state(ctx):
     supported = set(cv.get("classes", []))
     persons = cv.get("persons") or []
     ppe_items = {}
-    for item in ("helmet", "vest", "goggles", "boots", "gloves"):
+    for item in ("helmet", "vest", "goggles", "gloves", "boots"):
         if item not in supported:
             ppe_items[item] = "na"
         elif not cv.get("online") or not persons:
@@ -85,6 +85,7 @@ def build_state(ctx):
         "system": {
             "cuda": bool(__import__("torch").cuda.is_available()),
             "gpu": cv.get("gpu"), "fps": cv.get("fps"), "camera": cv.get("source"),
+            "model": cv.get("model"),
             "ml": False, "llm": False, "cloud": cfg.cloud_enabled,
         },
     }

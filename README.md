@@ -49,7 +49,9 @@ Open http://localhost:5000.
 
 ## Models
 
-The current default is `models/cv_final.pt`, a YOLOv8n model. Bon's YOLO26 models live in `computer_vision/`; swapping the active model is planned for a later pass.
+The default is Bon's YOLO26s PPE model at `computer_vision/wasp_ppe5_yolo26s/ppe5_yolo26s.pt`, running at 640 px. It detects person, helmet, vest, goggles and gloves. Boots are no longer detected.
+
+For the faster fallback, set `WASP_MODEL=computer_vision/wasp_ppe5_yolo26n/ppe5_yolo26n.pt`. To use the old v1 YOLOv8n model, set `WASP_MODEL=models/cv_final.pt` and `WASP_CV_IMGSZ=416`.
 
 ## Team
 

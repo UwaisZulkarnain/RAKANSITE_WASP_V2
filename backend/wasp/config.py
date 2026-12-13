@@ -51,6 +51,7 @@ class Config:
     model_path: Path
     cv_conf: float
     cv_imgsz: int
+    model_label: str
     camera_indices: tuple
     use_xiao_cam: bool
     xiao_stream_url: str
@@ -86,6 +87,10 @@ def load_config() -> Config:
         hi_deadband_c=_env("WASP_HI_DEADBAND_C", 1.0, float),
         gas_deadband=_env("WASP_GAS_DEADBAND", 100, int),
     )
+    model_path = BASE_DIR / _env(
+        "WASP_MODEL",
+        "computer_vision/wasp_ppe5_yolo26s/ppe5_yolo26s.pt",
+    )
     return Config(
         base_dir=BASE_DIR,
         db_path=data_dir / ("wasp_sim.db" if simulate_cv else "wasp.db"),
@@ -100,9 +105,10 @@ def load_config() -> Config:
         serial_baud=_env("WASP_SERIAL_BAUD", 115200, int),
         ingest_token=_env("WASP_INGEST_TOKEN", ""),
         cloud_enabled=_env("WASP_CLOUD", False, bool),
-        model_path=BASE_DIR / _env("WASP_MODEL", "models/cv_final.pt"),
+        model_path=model_path,
         cv_conf=_env("WASP_CV_CONF", 0.35, float),
-        cv_imgsz=_env("WASP_CV_IMGSZ", 416, int),
+        cv_imgsz=_env("WASP_CV_IMGSZ", 640, int),
+        model_label=model_path.stem,
         camera_indices=_env("WASP_CAMERAS", (0, 1, 2), tuple),
         use_xiao_cam=_env("WASP_USE_XIAO_CAM", False, bool),
         xiao_stream_url=_env("WASP_XIAO_STREAM", "http://192.168.4.1:81/stream"),

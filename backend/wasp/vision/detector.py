@@ -5,12 +5,35 @@ import time
 from datetime import datetime
 
 import cv2
+import numpy as np
 import torch
 from ultralytics import YOLO
 
-from wasp.vision.ppe import expand_box, get_body_zones, get_effective_segment, match_ppe_to_zone
+from wasp.vision.ppe import assess_person, get_effective_segment
 
 log = logging.getLogger("wasp.cv")
+
+STATUS_FONT = cv2.FONT_HERSHEY_SIMPLEX
+WHITE = (230, 230, 230)
+YELLOW = (0, 196, 245)
+RED = (40, 40, 214)
+GREEN = (120, 200, 120)
+
+
+def draw_status_bar(frame, items):
+    h, w = frame.shape[:2]
+    scale = max(0.45, w / 1400)
+    thick = 1
+    bar_h = int(30 * scale / 0.45)
+    roi = frame[h - bar_h:h]
+    cv2.addWeighted(np.full_like(roi, 18), 0.78, roi, 0.22, 0, roi)
+    x = 10
+    baseline_y = h - int(bar_h * 0.32)
+    for text, color in items:
+        cv2.putText(frame, text, (x, baseline_y), STATUS_FONT, scale, color, thick, cv2.LINE_AA)
+        (tw, _), _ = cv2.getTextSize(text, STATUS_FONT, scale, thick)
+        x += tw + int(18 * scale / 0.45)
+    return frame
 
 
 def get_gpu_usage():
@@ -35,7 +58,7 @@ class Detector(threading.Thread):
         if self.cuda:
             self.model.to("cuda")
         self.supported = set(self.model.names.values()) - {"person"}
-        self.store.set_cv({"classes": sorted(self.supported)})
+        self.store.set_cv({"classes": sorted(self.supported), "model": cfg.model_label})
         log.info("CV classes: %s", ", ".join(sorted(self.supported)))
 
     def _open_camera(self):
@@ -88,7 +111,7 @@ class Detector(threading.Thread):
             if not self.cuda and frame_counter % 2 != 0:
                 continue
             try:
-                results = self.model(frame, conf=self.cfg.cv_conf, verbose=False, imgsz=self.cfg.cv_imgsz)
+                results = self.model(frame, conf=self.cfg.cv_conf, imgsz=self.cfg.cv_imgsz, verbose=False)
                 annotated = results[0].plot()
                 persons, ppe_items = [], []
                 for box in results[0].boxes:
@@ -103,28 +126,12 @@ class Detector(threading.Thread):
                 person_outputs = []
                 for idx, person in enumerate(persons, start=1):
                     p_box = person["bbox"]
-                    zones = get_body_zones(expand_box(p_box, 30))
                     segment = get_effective_segment(p_box, frame.shape)
-                    present = set()
-                    for item in ppe_items:
-                        name = item["class_name"]
-                        box = item["bbox"]
-                        zone = "head" if name in ("helmet", "goggles") else "torso" if name == "vest" else "foot"
-                        if zone in zones and match_ppe_to_zone(box, zones[zone]):
-                            present.add(name)
-                    required = {
-                        "head": ["helmet", "goggles", "vest"],
-                        "torso": ["helmet", "goggles", "vest"],
-                        "full": ["helmet", "goggles", "vest", "boots", "gloves"],
-                    }[segment]
-                    required = [item for item in required if item in self.supported]
-                    missing = [item for item in required if item not in present]
-                    vest_unverified = segment == "head" and "vest" in self.supported
-                    status = "VIOLATION" if any(item in missing for item in ("helmet", "vest")) else "WARN" if missing or vest_unverified else "SAFE"
+                    result = assess_person(p_box, ppe_items, segment, self.supported)
                     person_outputs.append({
                         "id": f"P{idx}", "bbox": p_box, "confidence": person["confidence"],
-                        "segment": segment, "present": sorted(present), "missing": missing,
-                        "vest_unverified": vest_unverified, "status": status,
+                        "segment": segment, "present": result["present"], "missing": result["missing"],
+                        "vest_unverified": result["vest_unverified"], "status": result["status"],
                     })
                 fps_counter += 1
                 elapsed = time.time() - fps_start
@@ -133,27 +140,30 @@ class Detector(threading.Thread):
                     fps_counter = 0
                     fps_start = time.time()
                 gpu = get_gpu_usage()
-                lines = [
-                    ("CUDA" if self.cuda else "CPU", (0, 255, 0) if self.cuda else (0, 255, 255)),
-                    (f"GPU: {gpu}%" if gpu is not None else "GPU: --%", (0, 255, 0) if gpu is not None else (160, 160, 160)),
-                    (f"FPS: {rolling_fps:.1f}", (255, 255, 255)),
-                    (f"Persons: {len(person_outputs)}", (255, 255, 255)),
-                    (f"Violations: {sum(p['status'] == 'VIOLATION' for p in person_outputs)}", (255, 150, 150)),
-                    (f"Conf: {self.cfg.cv_conf}", (200, 200, 255)),
-                    ("Decision: rules", (255, 255, 255)),
-                ]
-                font = cv2.FONT_HERSHEY_SIMPLEX
-                for i, (text, color) in enumerate(lines):
-                    cv2.putText(annotated, text, (10, 30 + i * 22), font, 0.55, color, 1, cv2.LINE_AA)
                 violations = sum(p["status"] == "VIOLATION" for p in person_outputs)
+                draw_status_bar(annotated, [
+                    (self.cfg.model_label.upper(), YELLOW),
+                    ("CUDA" if self.cuda else "CPU", GREEN if self.cuda else WHITE),
+                    (f"FPS {rolling_fps:.1f}", WHITE),
+                    (f"GPU {gpu}%" if gpu is not None else "GPU --", WHITE),
+                    (f"PERSONS {len(person_outputs)}", WHITE),
+                    (f"VIOLATIONS {violations}", RED if violations else WHITE),
+                    (f"CONF {self.cfg.cv_conf}", WHITE),
+                    (f"{self.cfg.cv_imgsz}PX", WHITE),
+                ])
                 self.store.set_cv({
                     "online": True, "person_count": len(person_outputs), "persons": person_outputs,
                     "fps": round(rolling_fps, 1), "gpu": gpu, "classes": sorted(self.supported),
                     "last_update": datetime.now().strftime("%H:%M:%S"), "source": source,
+                    "model": self.cfg.model_label,
                 })
                 self.store.set_frame(annotated)
                 if time.time() - last_summary >= 5.0:
-                    log.info("fps=%.1f persons=%d violations=%d", rolling_fps, len(person_outputs), violations)
+                    log.info(
+                        "cv model=%s fps=%.1f persons=%d violations=%d",
+                        self.cfg.model_label, rolling_fps,
+                        len(person_outputs), violations,
+                    )
                     last_summary = time.time()
             except Exception:
                 log.exception("frame processing failed")

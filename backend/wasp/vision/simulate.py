@@ -15,25 +15,25 @@ class CvSimulator(threading.Thread):
             now = datetime.now().strftime("%H:%M:%S")
             if scenario == 0:
                 persons = []
-                classes = ["boots", "gloves", "goggles", "helmet", "vest"]
+                classes = ["gloves", "goggles", "helmet", "vest"]
             elif scenario == 1:
                 persons = [{
                     "id": "P1", "bbox": [120, 70, 420, 480], "confidence": 0.96,
-                    "segment": "full", "present": ["helmet", "vest", "goggles", "gloves", "boots"],
+                    "segment": "full", "present": ["helmet", "vest", "goggles", "gloves"],
                     "missing": [], "vest_unverified": False, "status": "SAFE",
                 }]
-                classes = ["boots", "gloves", "goggles", "helmet", "vest"]
+                classes = ["gloves", "goggles", "helmet", "vest"]
             else:
                 persons = [{
                     "id": "P1", "bbox": [120, 70, 420, 480], "confidence": 0.94,
-                    "segment": "full", "present": ["vest", "boots"],
+                    "segment": "full", "present": ["vest"],
                     "missing": ["helmet", "goggles", "gloves"], "vest_unverified": False,
                     "status": "VIOLATION",
                 }]
-                classes = ["boots", "gloves", "goggles", "helmet", "vest"]
+                classes = ["gloves", "goggles", "helmet", "vest"]
             self.store.set_cv({
                 "online": True, "source": "simulated", "person_count": len(persons),
                 "persons": persons, "fps": 0.0, "gpu": None, "classes": classes,
-                "last_update": now,
+                "last_update": now, "model": "simulated",
             })
             time.sleep(5)
