@@ -1,0 +1,37 @@
+# WASP v2 architecture
+
+## Data flow
+
+XIAO sensor node -> LAN / serial / cloud -> source manager -> Store -> 2 Hz decision engine -> TTS, alerts, notifier and node ALERT. Detector -> Store. Flask `/api/state` -> Site HMI dashboard.
+
+## Modules
+
+| Module | Job |
+|---|---|
+| `backend/wasp/comm/` | LAN, serial and cloud ingestion; deduplication; mode control |
+| `backend/wasp/state.py` | Shared sensor, CV and decision state |
+| `backend/wasp/decision/rules.py` | Heat, gas, humidity and PPE risk rulebook |
+| `backend/wasp/decision/engine.py` | 2 Hz stable decisions, deadband and event timing |
+| `backend/wasp/vision/` | YOLO PPE detection and camera handling |
+| `backend/wasp/actions/` | TTS and supervisor notifications |
+| `backend/wasp/storage/db.py` | SQLite alerts and decisions |
+| `backend/wasp/reports/` | Daily and on-demand PDF/text reports |
+| `backend/wasp/web/` | Flask API and Site HMI |
+
+## Decision rules
+
+| Input | LOW | MEDIUM | HIGH | CRITICAL |
+|---|---|---|---|---|
+| Heat index | Normal band | Moderate band | High band | Very high band |
+| Gas | Below medium limit | Medium limit reached | High limit reached | High limit plus heat |
+| PPE | Required PPE present | Lower-risk PPE issue or unverified vest | Helmet/harness issue or combined issue | Helmet/harness issue plus gas or critical heat |
+| Sensor | Fresh | Fresh | Fresh | Fresh; stale suppresses environment risk |
+
+## Mode control
+
+| Mode | LAN | Cloud | Serial | Cloud copy |
+|---|---|---|---|---|
+| AUTO | Primary | Fallback/mirror | Backup | Optional |
+| LAN | Primary only | Off | Backup | Optional while LAN is healthy |
+| CLOUD | Off | Primary | Backup | Always on |
+| SERIAL | Off | Off | Primary | Off |

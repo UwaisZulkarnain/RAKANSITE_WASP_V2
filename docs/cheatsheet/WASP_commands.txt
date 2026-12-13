@@ -1,0 +1,31 @@
+WASP V2 COMMANDS
+
+REPO
+cd C:\Users\uwais\Desktop\2026_AI_Showcase_Kolberg_RakanSite\RAKANSITE_WASP_V2
+
+BACKEND
+.\.venv\Scripts\python.exe backend\main.py
+.\.venv\Scripts\python.exe tools\start_backend.py
+
+DASHBOARD
+http://localhost:5000
+http://localhost:5000/?theme=site-light
+
+FIRMWARE
+C:\Users\uwais\.platformio\penv\Scripts\platformio.exe -d firmware\xiao_sensor_node run
+C:\Users\uwais\.platformio\penv\Scripts\platformio.exe -d firmware\xiao_sensor_node run --target upload
+C:\Users\uwais\.platformio\penv\Scripts\platformio.exe -d firmware\xiao_sensor_node device monitor --port COM10 --baud 115200
+
+TESTS
+.\.venv\Scripts\python.exe -m compileall -q backend
+.\.venv\Scripts\python.exe -m pytest -q tests
+.\.venv\Scripts\python.exe tools\comm_selftest.py
+.\.venv\Scripts\python.exe tools\tts_check.py
+
+LIVE CHECKS
+.\.venv\Scripts\python.exe tools\state_probe.py
+.\.venv\Scripts\python.exe tools\failover_check.py
+.\.venv\Scripts\python.exe tools\mode_check.py
+.\.venv\Scripts\python.exe tools\sim_cv_check.py
+.\.venv\Scripts\python.exe tools\secret_scan.py
+powershell.exe -ExecutionPolicy Bypass -File tools\capture_screenshots.ps1 -DarkOnly

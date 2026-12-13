@@ -1,1 +1,62 @@
-# RAKANSITE_WASP_V2
+# WASP v2
+
+WASP is a cheap, portable virtual OSH officer for construction sites. I use an XIAO ESP32-S3 sensor node, a webcam, a rules engine, voice warnings and a Site HMI dashboard to give fast, visible safety checks.
+
+## How it works
+
+The XIAO reads DHT11 temperature/humidity, MQ-2 gas and PIR motion every 2 seconds. It sends LAN-first data to the laptop, then uses serial as backup and Supabase as emergency cloud fallback. Source manager first-copy-wins logic removes duplicate samples and closes failover gaps. The laptop runs YOLO PPE detection on CUDA. One rulebook handles heat index, gas limits, primary/secondary PPE, tiers 1-4, deadband and clear delay. It drives voice warnings, alerts and the dashboard. A 2 Hz decision loop runs independently of camera frames.
+
+Mode control supports AUTO, LAN, CLOUD and SERIAL, plus cloud copy.
+
+## Hardware
+
+- XIAO ESP32-S3 Sense
+- DHT11: D1/GPIO2
+- MQ-2 AO: D0/GPIO1
+- PIR: D8/GPIO7
+- Status LED: D10/GPIO9 through a resistor
+- Solid: LAN live
+- Slow: cloud only
+- Fast: no live link
+
+## Quick start
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\python.exe -m pip install torch==2.14.1 torchvision==0.29.1 --index-url https://download.pytorch.org/whl/cu130
+.\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
+Copy-Item .env.example .env
+Copy-Item firmware\xiao_sensor_node\src\secrets.example.h firmware\xiao_sensor_node\src\secrets.h
+C:\Users\uwais\.platformio\penv\Scripts\platformio.exe -d firmware\xiao_sensor_node run --target upload
+.\.venv\Scripts\python.exe backend\main.py
+```
+
+Open http://localhost:5000.
+
+## Folder map
+
+- `backend/`: modular Python backend and Flask dashboard
+- `firmware/xiao_sensor_node/`: XIAO sensor and communication firmware
+- `computer_vision/`: Bon's YOLO26 work; I do not modify it
+- `models/cv_final.pt`: current default YOLOv8n model
+- `assets/tts/`: prerecorded warning audio
+- `data/`: runtime databases, logs and reports
+- `tests/`: backend tests
+- `tools/`: verification and setup tools
+- `reference/v1_ai/`: read-only v1 ML/LLM reference
+- `docs/`: architecture, changelog and commands
+
+## Models
+
+The current default is `models/cv_final.pt`, a YOLOv8n model. Bon's YOLO26 models live in `computer_vision/`; swapping the active model is planned for a later pass.
+
+## Team
+
+- Uwais: backend, integration and v2 rebuild
+- Paen: IoT and v1
+- Bon: computer vision
+
+## Licence
+
+MIT. Third-party datasets and models keep their own licences; see `computer_vision/README.md`.

@@ -1,0 +1,25 @@
+# WASP changelog
+
+## v2.0.0b2 (Dec 2026)
+
+- Moved to a single laptop with a modular Python backend.
+- Added XIAO ESP32-S3 LAN, serial and Supabase cloud tiers with first-copy-wins delivery.
+- Added XIAO status LED and dashboard mode control for AUTO, LAN, CLOUD and SERIAL.
+- Split the backend into communication, state, decision, vision, reports and web modules.
+- Added one rulebook with heat index, deadband and clear delay.
+- Added a 2 Hz decision loop independent of camera frames.
+- Added the Site HMI dashboard with ISA-101 grey styling, construction signage and Saira fonts.
+- Kept secrets in `.env` and `firmware/xiao_sensor_node/src/secrets.h`.
+- Added tests and command/checker tools.
+- Kept old ML and LLM code only as read-only reference.
+
+## v1 (May 2026 showcase)
+
+- Used two laptops connected by MQTT.
+- Used an ESP32 DevKit.
+- Kept the backend in a roughly 4,800-line single file.
+- Used LLM decisions with Groq/Ollama for HIGH/CRITICAL cases.
+- Ran decisions inside the camera loop.
+- Duplicated risk logic across multiple places.
+- Kept dashboard HTML inside Python.
+- Included hardcoded secrets.

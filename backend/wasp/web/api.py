@@ -1,0 +1,90 @@
+from dataclasses import asdict
+
+
+def legacy_sensor(s):
+    return {
+        "temperature": s.get("temperature"),
+        "humidity": s.get("humidity"),
+        "motion": s.get("motion", 0),
+        "ir": 0,
+        "sound": s.get("sound", 0),
+        "gas_level": s.get("gas_raw"),
+        "air_quality": s.get("gas_raw"),
+        "gas_mv": s.get("gas_mv"),
+        "dht_ok": s.get("dht_ok"),
+        "uptime_s": s.get("uptime_s"),
+        "last_update": s.get("last_update"),
+    }
+
+
+def legacy_cv(cv):
+    persons = []
+    for p in cv.get("persons") or []:
+        present = set(p.get("present", []))
+        persons.append({
+            "person_id": p["id"],
+            "status": p["status"],
+            "violations": [f"Missing {m}" for m in p.get("missing", [])],
+            "ppe": {i: i in present for i in ("helmet", "vest", "goggles", "boots", "gloves")},
+            "effective_segment": p.get("segment"),
+        })
+    ps = cv.get("persons") or []
+    def all_present(item):
+        return True if not ps else all(item in p.get("present", []) for p in ps)
+    return {
+        "person_count": cv.get("person_count", 0),
+        "persons": persons,
+        "any_violation": any(p["status"] == "VIOLATION" for p in ps),
+        "global_helmet": all_present("helmet"),
+        "global_vest": all_present("vest"),
+        "global_goggles": all_present("goggles"),
+        "global_gloves": all_present("gloves"),
+        "global_boots": all_present("boots"),
+        "inspection_mode": ps[0].get("segment") if ps else "none",
+        "last_update": cv.get("last_update"),
+    }
+
+
+def build_state(ctx):
+    cfg, store, db, manager = ctx.cfg, ctx.store, ctx.db, ctx.manager
+    sensor = store.sensor()
+    cv = store.cv()
+    decision = store.decision()
+    comm = manager.status()
+    supported = set(cv.get("classes", []))
+    persons = cv.get("persons") or []
+    ppe_items = {}
+    for item in ("helmet", "vest", "goggles", "boots", "gloves"):
+        if item not in supported:
+            ppe_items[item] = "na"
+        elif not cv.get("online") or not persons:
+            ppe_items[item] = "unknown"
+        elif any(item in p.get("missing", []) for p in persons):
+            ppe_items[item] = "missing"
+        else:
+            ppe_items[item] = "ok"
+    compact_persons = [{
+        "id": p["id"], "status": p["status"], "segment": p["segment"],
+        "present": p["present"], "missing": p["missing"],
+        "vest_unverified": p["vest_unverified"], "confidence": p["confidence"],
+    } for p in persons]
+    cv_public = {**cv, "persons": compact_persons}
+    cv_public.pop("bbox", None)
+    return {
+        "ts": __import__("datetime").datetime.now().isoformat(timespec="seconds"),
+        "version": __import__("wasp").__version__,
+        "sensor": sensor,
+        "comm": comm,
+        "mode": ctx.mode_controller.status(sensor, comm),
+        "cv": cv_public,
+        "decision": decision,
+        "last_spoken": store.last_spoken(),
+        "ppe": {"supported": sorted(supported), "items": ppe_items},
+        "thresholds": asdict(cfg.th),
+        "alerts": db.recent_alerts(15, today_only=True),
+        "system": {
+            "cuda": bool(__import__("torch").cuda.is_available()),
+            "gpu": cv.get("gpu"), "fps": cv.get("fps"), "camera": cv.get("source"),
+            "ml": False, "llm": False, "cloud": cfg.cloud_enabled,
+        },
+    }

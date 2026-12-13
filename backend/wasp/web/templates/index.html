@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en" data-theme="site-dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WASP · Site HMI</title>
+  <link rel="stylesheet" href="/static/css/tokens.css">
+  <link rel="stylesheet" href="/static/css/app.css">
+  <script src="/static/js/app.js" defer></script>
+</head>
+<body data-risk="LOW">
+  <div class="app">
+    <header class="header">
+      <div class="header-left">
+        <div class="brand">WASP</div>
+        <div class="zone">ZONE A</div>
+      </div>
+      <div id="risk-chip" class="risk-chip"><span id="risk-word">LOW</span><span id="risk-tier">TIER 1</span></div>
+      <div class="header-right">
+        <div id="comm-chip" class="comm-chip"><i></i><span>NO DATA</span></div>
+        <div id="cam-chip" class="cam-chip">CAM OFF</div>
+        <div id="clock" class="clock">--:--:--</div>
+        <button id="theme-toggle" class="ghost" type="button">THEME</button>
+        <button id="report-button" class="report" type="button">Generate report</button>
+      </div>
+    </header>
+    <div class="hazard" hidden aria-hidden="true"></div>
+    <div id="banner-alarm" class="banner alarm" hidden></div>
+    <div id="banner-stale" class="banner stale" hidden></div>
+    <div id="banner-offline" class="banner offline" hidden></div>
+    <main class="main">
+      <section class="panel camera-panel">
+        <div class="panel-header">CAMERA FEED</div>
+        <div class="camera-view">
+          <img id="feed" hidden alt="">
+          <div id="cam-off" class="cam-off">
+            <strong>CAMERA OFFLINE</strong>
+            <span>PPE not assessed</span>
+          </div>
+        </div>
+      </section>
+      <aside class="side">
+        <section class="panel decision-panel">
+          <div class="decision-top">
+            <div id="decision-risk" class="decision-risk">LOW</div>
+            <div class="decision-meta"><span id="decision-tier" class="decision-tier">TIER 1</span><span>RULES</span><span id="clear-countdown" hidden></span></div>
+          </div>
+          <div class="decision-parts">
+            <span class="decision-part">ENV <span id="env-risk" class="risk-badge" data-risk="LOW">LOW</span></span>
+            <span class="decision-part">VISION <span id="vision-risk" class="risk-badge" data-risk="LOW">LOW</span></span>
+          </div>
+          <div id="decision-reasons" class="decision-reasons"></div>
+          <div id="last-voice" class="small-line">Voice: none</div>
+        </section>
+        <section class="panel links-panel">
+          <div class="panel-header">LINKS &amp; MODE</div>
+          <div class="link-chips" aria-label="Communication links">
+            <span id="link-lan" class="link-chip" data-state="down">LAN DOWN</span>
+            <span id="link-serial" class="link-chip" data-state="down">SERIAL DOWN</span>
+            <span id="link-cloud" class="link-chip" data-state="down">CLOUD IDLE</span>
+          </div>
+          <div id="cloud-summary" class="cloud-summary">last upload -- · 0 sent</div>
+          <div class="mode-summary">
+            <span id="mode-status">Actual AUTO (device default)</span>
+            <span id="mode-warning" hidden></span>
+          </div>
+          <div class="mode-controls">
+            <div class="mode-buttons" role="group" aria-label="Device path mode">
+              <button class="mode-button" type="button" data-mode="AUTO">AUTO</button>
+              <button class="mode-button" type="button" data-mode="LAN">LAN</button>
+              <button class="mode-button" type="button" data-mode="CLOUD">CLOUD</button>
+              <button class="mode-button" type="button" data-mode="SERIAL">SERIAL</button>
+            </div>
+            <label class="copy-control"><input id="copy-toggle" type="checkbox"><span id="copy-label">Cloud copy OFF</span></label>
+            <span id="copy-reason" class="copy-reason"></span>
+          </div>
+        </section>
+        <section class="panel environment-panel">
+          <div class="panel-header">ENVIRONMENT</div>
+          <div class="env-grid">
+            <div class="tile" id="temp-tile"><div class="tile-label">TEMP</div><div class="tile-value" id="temp-value">--<span>C</span></div><div class="tile-sub" id="temp-sub">DHT N/A</div><canvas class="spark" id="temp-spark"></canvas></div>
+            <div class="tile" id="humid-tile"><div class="tile-label">HUMIDITY</div><div class="tile-value" id="humid-value">--<span>%</span></div><div class="tile-sub">RH</div><canvas class="spark" id="humid-spark"></canvas></div>
+            <div class="tile" id="gas-tile"><div class="tile-label">GAS</div><div class="tile-value" id="gas-value">--</div><div class="tile-sub" id="gas-sub">-- mV</div><canvas class="spark" id="gas-spark"></canvas></div>
+            <div class="tile" id="motion-tile" data-state="normal"><div class="tile-label">MOTION</div><div class="tile-value" id="motion-value">--</div><div class="tile-sub">PIR</div></div>
+            <div class="tile heat-row" id="heat-tile"><div class="tile-label" id="heat-label">HEAT INDEX · 60 S AVG</div><div class="tile-value" id="heat-value">--<span>C</span></div><canvas class="spark" id="heat-spark"></canvas></div>
+          </div>
+        </section>
+        <section class="panel ppe-panel">
+          <div class="panel-header">PPE</div>
+          <div id="ppe-rows" class="ppe-rows"></div>
+          <div id="worker-count" class="ppe-footer">Workers in view: 0</div>
+        </section>
+      </aside>
+      <section class="panel people-panel">
+        <div class="panel-header">PEOPLE</div>
+        <div id="people-list" class="people-list"></div>
+      </section>
+      <section class="panel events-panel">
+        <div class="panel-header">EVENTS</div>
+        <table>
+          <thead><tr><th>Time</th><th>Type</th><th>Details</th></tr></thead>
+          <tbody id="events-body"></tbody>
+        </table>
+      </section>
+    </main>
+    <footer class="statusbar" id="statusbar"></footer>
+  </div>
+</body>
+</html>
