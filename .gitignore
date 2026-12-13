@@ -1,0 +1,17 @@
+# secrets
+.env
+firmware/**/secrets.h
+# python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+# runtime data
+data/
+# platformio
+.pio/
+# editors and os
+.vscode/
+Thumbs.db
+desktop.ini
+.DS_Store
