@@ -4,106 +4,95 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>WASP · Site HMI</title>
+  <link rel="stylesheet" href="/static/vendor/gridstack/gridstack.min.css">
   <link rel="stylesheet" href="/static/css/tokens.css">
   <link rel="stylesheet" href="/static/css/app.css">
+  <link rel="stylesheet" href="/static/css/layout.css">
+  <script src="/static/vendor/gridstack/gridstack-all.js" defer></script>
+  <script src="/static/js/camera.js" defer></script>
+  <script src="/static/js/layout.js" defer></script>
   <script src="/static/js/app.js" defer></script>
 </head>
 <body data-risk="LOW">
-  <div class="app">
-    <header class="header">
-      <div class="header-left">
-        <div class="brand">WASP</div>
-        <div class="zone">ZONE A</div>
-      </div>
-      <div id="risk-chip" class="risk-chip"><span id="risk-word">LOW</span><span id="risk-tier">TIER 1</span></div>
-      <div class="header-right">
-        <div id="comm-chip" class="comm-chip"><i></i><span>NO DATA</span></div>
-        <div id="cam-chip" class="cam-chip">CAM OFF</div>
-        <div id="clock" class="clock">--:--:--</div>
-        <button id="theme-toggle" class="ghost" type="button">THEME</button>
-        <button id="report-button" class="report" type="button">Generate report</button>
-      </div>
-    </header>
-    <div class="hazard" hidden aria-hidden="true"></div>
+<div class="app">
+  <header class="header">
+    <div class="header-left"><div class="brand">WASP</div><div class="zone">ZONE A</div></div>
+    <div id="risk-chip" class="risk-chip"><span id="risk-word">LOW</span><span id="risk-tier">TIER 1</span></div>
+    <div class="header-right">
+      <div id="comm-chip" class="comm-chip"><i></i><span>NO DATA</span></div>
+      <div id="cam-chip" class="cam-chip">CAM OFF</div>
+      <div id="clock" class="clock">--:--:--</div>
+      <button id="layout-toggle" class="ghost" type="button" aria-pressed="false" title="Edit layout (E)">EDIT LAYOUT</button>
+      <button id="theme-toggle" class="ghost" type="button" title="Theme (T)">THEME</button>
+      <button id="report-button" class="report" type="button">Generate report</button>
+    </div>
+  </header>
+  <div class="hazard" hidden aria-hidden="true"></div>
+  <div class="msgline" id="msgline" role="status" aria-live="polite">
+    <span id="msg-idle" class="msg-idle">NO ACTIVE ALARMS</span>
     <div id="banner-alarm" class="banner alarm" hidden></div>
     <div id="banner-stale" class="banner stale" hidden></div>
     <div id="banner-offline" class="banner offline" hidden></div>
-    <main class="main">
-      <section class="panel camera-panel">
-        <div class="panel-header">CAMERA FEED</div>
-        <div class="camera-view">
-          <img id="feed" hidden alt="">
-          <div id="cam-off" class="cam-off">
-            <strong>CAMERA OFFLINE</strong>
-            <span>PPE not assessed</span>
-          </div>
-        </div>
-      </section>
-      <aside class="side">
-        <section class="panel decision-panel">
-          <div class="decision-top">
-            <div id="decision-risk" class="decision-risk">LOW</div>
-            <div class="decision-meta"><span id="decision-tier" class="decision-tier">TIER 1</span><span>RULES</span><span id="clear-countdown" hidden></span></div>
-          </div>
-          <div class="decision-parts">
-            <span class="decision-part">ENV <span id="env-risk" class="risk-badge" data-risk="LOW">LOW</span></span>
-            <span class="decision-part">VISION <span id="vision-risk" class="risk-badge" data-risk="LOW">LOW</span></span>
-          </div>
-          <div id="decision-reasons" class="decision-reasons"></div>
-          <div id="last-voice" class="small-line">Voice: none</div>
-        </section>
-        <section class="panel links-panel">
-          <div class="panel-header">LINKS &amp; MODE</div>
-          <div class="link-chips" aria-label="Communication links">
-            <span id="link-lan" class="link-chip" data-state="down">LAN DOWN</span>
-            <span id="link-serial" class="link-chip" data-state="down">SERIAL DOWN</span>
-            <span id="link-cloud" class="link-chip" data-state="down">CLOUD IDLE</span>
-          </div>
-          <div id="cloud-summary" class="cloud-summary">last upload -- · 0 sent</div>
-          <div class="mode-summary">
-            <span id="mode-status">Actual AUTO (device default)</span>
-            <span id="mode-warning" hidden></span>
-          </div>
-          <div class="mode-controls">
-            <div class="mode-buttons" role="group" aria-label="Device path mode">
-              <button class="mode-button" type="button" data-mode="AUTO">AUTO</button>
-              <button class="mode-button" type="button" data-mode="LAN">LAN</button>
-              <button class="mode-button" type="button" data-mode="CLOUD">CLOUD</button>
-              <button class="mode-button" type="button" data-mode="SERIAL">SERIAL</button>
-            </div>
-            <label class="copy-control"><input id="copy-toggle" type="checkbox"><span id="copy-label">Cloud copy OFF</span></label>
-            <span id="copy-reason" class="copy-reason"></span>
-          </div>
-        </section>
-        <section class="panel environment-panel">
-          <div class="panel-header">ENVIRONMENT</div>
-          <div class="env-grid">
-            <div class="tile" id="temp-tile"><div class="tile-label">TEMP</div><div class="tile-value" id="temp-value">--<span>C</span></div><div class="tile-sub" id="temp-sub">DHT N/A</div><canvas class="spark" id="temp-spark"></canvas></div>
-            <div class="tile" id="humid-tile"><div class="tile-label">HUMIDITY</div><div class="tile-value" id="humid-value">--<span>%</span></div><div class="tile-sub">RH</div><canvas class="spark" id="humid-spark"></canvas></div>
-            <div class="tile" id="gas-tile"><div class="tile-label">GAS</div><div class="tile-value" id="gas-value">--</div><div class="tile-sub" id="gas-sub">-- mV</div><canvas class="spark" id="gas-spark"></canvas></div>
-            <div class="tile" id="motion-tile" data-state="normal"><div class="tile-label">MOTION</div><div class="tile-value" id="motion-value">--</div><div class="tile-sub">PIR</div></div>
-            <div class="tile heat-row" id="heat-tile"><div class="tile-label" id="heat-label">HEAT INDEX · 60 S AVG</div><div class="tile-value" id="heat-value">--<span>C</span></div><canvas class="spark" id="heat-spark"></canvas></div>
-          </div>
-        </section>
-        <section class="panel ppe-panel">
-          <div class="panel-header">PPE</div>
-          <div id="ppe-rows" class="ppe-rows"></div>
-          <div id="worker-count" class="ppe-footer">Workers in view: 0</div>
-        </section>
-      </aside>
-      <section class="panel people-panel">
-        <div class="panel-header"><span>PEOPLE</span><span id="people-guidance" class="people-guidance" hidden></span></div>
-        <div id="people-list" class="people-list"></div>
-      </section>
-      <section class="panel events-panel">
-        <div class="panel-header">EVENTS</div>
-        <table>
-          <thead><tr><th>Time</th><th>Type</th><th>Details</th></tr></thead>
-          <tbody id="events-body"></tbody>
-        </table>
-      </section>
-    </main>
-    <footer class="statusbar" id="statusbar"></footer>
   </div>
+  <div id="layout-bar" class="layout-bar" hidden>
+    <span class="layout-bar-title">EDITING LAYOUT</span>
+    <span class="layout-bar-hint">Drag a panel header to move it. Drag an edge or corner to resize.</span>
+    <button type="button" data-preset="monitor">MONITOR</button>
+    <button type="button" data-preset="camera">CAMERA FOCUS</button>
+    <button type="button" id="layout-reset">RESET</button>
+    <a href="/classic" class="layout-link">CLASSIC VIEW</a>
+    <button type="button" id="layout-done" class="primary">DONE</button>
+  </div>
+  <main class="main" id="main">
+    <div class="grid-stack" id="grid">
+      <div class="grid-stack-item" gs-id="camera" gs-min-w="4" gs-min-h="8"><div class="grid-stack-item-content">
+        <section class="panel camera-panel">
+          <div class="panel-header">
+            <span class="panel-title">CAMERA FEED</span><span id="cam-meta" class="panel-meta">--</span>
+            <span class="panel-tools">
+              <button class="tool" type="button" data-layer="markers" aria-pressed="true" title="Missing-PPE markers">MARKERS</button>
+              <button class="tool" type="button" data-layer="labels" aria-pressed="true" title="Worker tags">LABELS</button>
+              <button class="tool" type="button" data-layer="items" aria-pressed="false" title="Raw PPE detections">ITEMS</button>
+              <button class="tool" type="button" data-layer="points" aria-pressed="false" title="Body points">POINTS</button>
+              <button class="tool icon" type="button" id="cam-snap" aria-label="Save snapshot" title="Snapshot"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 5h3l1.2-2h3.6L11 5h3v8H2z"/><circle cx="8" cy="9" r="2.5"/></svg></button>
+              <button class="tool icon" type="button" id="cam-full" aria-label="Fullscreen" title="Fullscreen (F)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M1.5 5.5v-4h4M10.5 1.5h4v4M14.5 10.5v4h-4M5.5 14.5h-4v-4"/></svg></button>
+            </span>
+            <button class="panel-max" type="button" aria-label="Maximize panel" title="Maximize"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="12" height="12" rx="1"/><path d="M2 5.5h12"/></svg></button>
+          </div>
+          <div class="panel-body camera-view" id="camera-view"><canvas id="cam-canvas" role="img" aria-label="Live camera"></canvas><img id="feed" hidden alt=""><div id="cam-wait" class="cam-wait" hidden>WAITING FOR VIDEO</div><div id="cam-off" class="cam-off"><strong>CAMERA OFFLINE</strong><span>PPE not assessed</span></div></div>
+        </section>
+      </div></div>
+      <div class="grid-stack-item" gs-id="decision" gs-min-w="2" gs-min-h="3"><div class="grid-stack-item-content"><section class="panel decision-panel">
+        <div class="panel-header"><span class="panel-title">DECISION</span><button class="panel-max" type="button" aria-label="Maximize panel" title="Maximize"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="12" height="12" rx="1"/><path d="M2 5.5h12"/></svg></button></div>
+        <div class="panel-body decision-body"><div class="decision-top"><div id="decision-risk" class="decision-risk">LOW</div><div class="decision-meta"><span id="decision-tier" class="decision-tier">TIER 1</span><span>RULES</span><span id="clear-countdown" hidden></span></div></div><div class="decision-parts"><span class="decision-part">ENV <span id="env-risk" class="risk-badge" data-risk="LOW">LOW</span></span><span class="decision-part">VISION <span id="vision-risk" class="risk-badge" data-risk="LOW">LOW</span></span></div><div id="decision-reasons" class="decision-reasons"></div><div id="last-voice" class="small-line">Voice: none</div></div>
+      </section></div></div>
+      <div class="grid-stack-item" gs-id="links" gs-min-w="2" gs-min-h="4"><div class="grid-stack-item-content"><section class="panel links-panel">
+        <div class="panel-header"><span class="panel-title">LINKS &amp; MODE</span><button class="panel-max" type="button" aria-label="Maximize panel" title="Maximize"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="12" height="12" rx="1"/><path d="M2 5.5h12"/></svg></button></div>
+        <div class="panel-body"><div class="link-chips"><span id="link-lan" class="link-chip" data-state="down">LAN DOWN</span><span id="link-serial" class="link-chip" data-state="down">SERIAL DOWN</span><span id="link-cloud" class="link-chip" data-state="down">CLOUD IDLE</span></div><div id="cloud-summary" class="cloud-summary">last upload -- · 0 sent</div><div class="mode-summary"><span id="mode-status">Actual AUTO (device default)</span><span id="mode-warning" hidden></span></div><div class="mode-controls"><div class="mode-buttons" role="group" aria-label="Device path mode"><button class="mode-button" type="button" data-mode="AUTO">AUTO</button><button class="mode-button" type="button" data-mode="LAN">LAN</button><button class="mode-button" type="button" data-mode="CLOUD">CLOUD</button><button class="mode-button" type="button" data-mode="SERIAL">SERIAL</button></div><label class="copy-control"><input id="copy-toggle" type="checkbox"><span id="copy-label">Cloud copy OFF</span></label><span id="copy-reason" class="copy-reason"></span></div></div>
+      </section></div></div>
+      <div class="grid-stack-item" gs-id="environment" gs-min-w="2" gs-min-h="5"><div class="grid-stack-item-content"><section class="panel environment-panel">
+        <div class="panel-header"><span class="panel-title">ENVIRONMENT</span><span class="panel-meta">TRENDS · LAST 4 MIN</span><button class="panel-max" type="button" aria-label="Maximize panel" title="Maximize"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="12" height="12" rx="1"/><path d="M2 5.5h12"/></svg></button></div>
+        <div class="panel-body env-grid">
+          <div class="tile" id="temp-tile"><div class="tile-label">TEMP</div><div class="tile-value" id="temp-value">--<span>C</span></div><div class="range" id="temp-range"><i class="range-ptr"></i></div><div class="tile-sub" id="temp-sub">DHT N/A</div><canvas class="spark" id="temp-spark"></canvas></div>
+          <div class="tile" id="humid-tile"><div class="tile-label">HUMIDITY</div><div class="tile-value" id="humid-value">--<span>%</span></div><div class="range" id="humid-range"><i class="range-ptr"></i></div><div class="tile-sub" id="humid-sub">RH</div><canvas class="spark" id="humid-spark"></canvas></div>
+          <div class="tile" id="gas-tile"><div class="tile-label">GAS</div><div class="tile-value" id="gas-value">--</div><div class="range" id="gas-range"><i class="range-ptr"></i></div><div class="tile-sub" id="gas-sub">-- mV</div><canvas class="spark" id="gas-spark"></canvas></div>
+          <div class="tile" id="motion-tile" data-state="normal"><div class="tile-label">MOTION</div><div class="tile-value" id="motion-value">--</div><div class="tile-sub">PIR</div></div>
+          <div class="tile heat-row" id="heat-tile"><div class="tile-label" id="heat-label">HEAT INDEX · 60 S AVG</div><div class="tile-value" id="heat-value">--<span>C</span></div><div class="range" id="heat-range"><i class="range-ptr"></i></div><div class="tile-sub" id="heat-sub"></div><canvas class="spark" id="heat-spark"></canvas></div>
+        </div>
+      </section></div></div>
+      <div class="grid-stack-item" gs-id="ppe" gs-min-w="2" gs-min-h="4"><div class="grid-stack-item-content"><section class="panel ppe-panel">
+        <div class="panel-header"><span class="panel-title">PPE</span><button class="panel-max" type="button" aria-label="Maximize panel" title="Maximize"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="12" height="12" rx="1"/><path d="M2 5.5h12"/></svg></button></div><div class="panel-body ppe-body"><div id="ppe-rows" class="ppe-rows"></div><div id="worker-count" class="ppe-footer">Workers in view: 0</div></div>
+      </section></div></div>
+      <div class="grid-stack-item" gs-id="people" gs-min-w="2" gs-min-h="4"><div class="grid-stack-item-content"><section class="panel people-panel">
+        <div class="panel-header"><span class="panel-title">PEOPLE</span><span id="people-guidance" class="panel-meta guidance-chip" hidden></span><button class="panel-max" type="button" aria-label="Maximize panel" title="Maximize"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="12" height="12" rx="1"/><path d="M2 5.5h12"/></svg></button></div><div id="people-list" class="panel-body people-list"></div>
+      </section></div></div>
+      <div class="grid-stack-item" gs-id="events" gs-min-w="2" gs-min-h="4"><div class="grid-stack-item-content"><section class="panel events-panel">
+        <div class="panel-header"><span class="panel-title">EVENTS</span><span id="events-count" class="panel-meta"></span><span class="panel-tools"><button class="tool" type="button" data-filter="all" aria-pressed="true">ALL</button><button class="tool" type="button" data-filter="high">HIGH+</button><button class="tool" type="button" data-filter="medium">MEDIUM</button><button class="tool" type="button" data-filter="system">SYSTEM</button></span><button class="panel-max" type="button" aria-label="Maximize panel" title="Maximize"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="12" height="12" rx="1"/><path d="M2 5.5h12"/></svg></button></div>
+        <div class="panel-body events-body"><table><colgroup><col class="c-time"><col class="c-type"><col></colgroup><thead><tr><th>Time</th><th>Type</th><th>Details</th></tr></thead><tbody id="events-body"></tbody></table></div>
+      </section></div></div>
+    </div>
+  </main>
+  <footer class="statusbar" id="statusbar"></footer>
+</div>
 </body>
 </html>

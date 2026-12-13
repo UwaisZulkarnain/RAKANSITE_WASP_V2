@@ -6,6 +6,17 @@ let modeActionError = "";
 let serialConfirmUntil = 0;
 let latestState = null;
 const history = { temperature: [], humidity: [], gas_raw: [], heat: [] };
+const ITEMS = ["helmet", "vest", "goggles", "gloves", "boots"];
+const FRAMING_WORD = { head: "Close-up", torso: "Waist-up", full: "Full body" };
+const STATUS_ORDER = { VIOLATION: 0, WARN: 1, SAFE: 2, TOO_FAR: 3 };
+const RANGES = {
+  temp: { min: 15, max: 50 },
+  humid: { min: 0, max: 100, warn: "humid_advice" },
+  gas: { min: 0, max: 4095, warn: "gas_medium", alarm: "gas_high" },
+  heat: { min: 20, max: 55, warn: "hi_moderate_c", alarm: "hi_high_c" },
+};
+const peopleCards = new Map();
+let eventFilter = "all";
 
 function text(id, value) {
   const el = document.getElementById(id);
@@ -60,28 +71,65 @@ function pushHistory(state) {
   });
 }
 
-function drawSpark(canvas, values) {
+function drawSpark(canvas, values, lines) {
+  if (!canvas) return;
   const rect = canvas.getBoundingClientRect();
+  if (rect.width < 2 || rect.height < 2) return;
   const dpr = window.devicePixelRatio || 1;
-  canvas.width = Math.max(1, rect.width * dpr);
-  canvas.height = Math.max(1, rect.height * dpr);
+  canvas.width = Math.round(rect.width * dpr);
+  canvas.height = Math.round(rect.height * dpr);
   const ctx = canvas.getContext("2d");
-  ctx.scale(dpr, dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, rect.width, rect.height);
   const nums = values.filter((v) => typeof v === "number");
   if (nums.length < 2) return;
-  const min = Math.min(...nums), max = Math.max(...nums);
-  const range = max - min || 1;
-  ctx.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue("--text-dim");
+  let min = Math.min(...nums), max = Math.max(...nums);
+  const pad = (max - min) * 0.15 || 1;
+  min -= pad; max += pad;
+  const yOf = (v) => rect.height - ((v - min) / (max - min)) * (rect.height - 4) - 2;
+  const css = getComputedStyle(document.documentElement);
+  const tile = canvas.closest(".tile");
+  const onFill = tile && (tile.dataset.state === "warn" || tile.dataset.state === "alarm");
+  const ink = getComputedStyle(canvas).color;
+  (lines || []).forEach((l) => {
+    if (typeof l.v !== "number" || l.v < min || l.v > max) return;
+    const y = Math.round(yOf(l.v)) + 0.5;
+    ctx.save();
+    ctx.setLineDash([4, 3]);
+    ctx.lineWidth = 1;
+    ctx.globalAlpha = 0.85;
+    ctx.strokeStyle = onFill ? ink : css.getPropertyValue(l.color).trim();
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(rect.width, y); ctx.stroke();
+    ctx.restore();
+  });
+  ctx.strokeStyle = onFill ? ink : css.getPropertyValue("--text-dim").trim();
   ctx.lineWidth = 1.5;
   ctx.beginPath();
-  values.forEach((value, i) => {
-    if (typeof value !== "number") return;
-    const x = rect.width * i / Math.max(values.length - 1, 1);
-    const y = rect.height - ((value - min) / range) * (rect.height - 4) - 2;
-    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  let started = false, lx = 0, ly = 0;
+  values.forEach((v, i) => {
+    if (typeof v !== "number") { started = false; return; }
+    const x = rect.width * i / Math.max(values.length - 1, 1), y = yOf(v);
+    if (started) ctx.lineTo(x, y); else { ctx.moveTo(x, y); started = true; }
+    lx = x; ly = y;
   });
   ctx.stroke();
+  ctx.fillStyle = onFill ? ink : css.getPropertyValue("--text").trim();
+  ctx.beginPath(); ctx.arc(lx, ly, 2.2, 0, Math.PI * 2); ctx.fill();
+}
+
+function renderRange(id, value, cfg, th) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const pct = (v) => Math.max(0, Math.min(100, ((v - cfg.min) / (cfg.max - cfg.min)) * 100));
+  const warn = cfg.warn && typeof th[cfg.warn] === "number" ? th[cfg.warn] : null;
+  const alarm = cfg.alarm && typeof th[cfg.alarm] === "number" ? th[cfg.alarm] : null;
+  el.style.setProperty("--warn-at", warn === null ? "100%" : pct(warn) + "%");
+  el.style.setProperty("--alarm-at", alarm === null ? "100%" : pct(alarm) + "%");
+  const ptr = el.querySelector(".range-ptr");
+  if (typeof value !== "number") { el.dataset.state = "na"; return; }
+  ptr.style.left = pct(value) + "%";
+  el.dataset.state = alarm !== null && value >= alarm ? "alarm" : warn !== null && value >= warn ? "warn" : "normal";
+  el.title = (warn === null ? "" : "warn " + warn) + (alarm === null ? "" : " · alarm " + alarm);
 }
 
 function renderHeader(state) {
@@ -112,7 +160,7 @@ function renderHeader(state) {
   }
   const cv = state.cv || {};
   const camChip = document.getElementById("cam-chip");
-  camChip.textContent = cv.online ? "CAM ON" : "CAM OFF";
+  camChip.textContent = !cv.online ? "CAM OFF" : WaspCam.mode() === "live" ? "CAM LIVE" : "CAM FALLBACK";
 }
 
 function renderBanners(state) {
@@ -135,6 +183,7 @@ function renderBanners(state) {
     const age = (state.sensor || {}).age_s;
     setBanner(stale, "SENSOR FEED STALE", " - last data " + (age === null || age === undefined ? "N/A" : age + "s") + " ago");
   }
+  syncIdle();
 }
 
 function setBanner(element, prefix, detail) {
@@ -144,6 +193,11 @@ function setBanner(element, prefix, detail) {
   label.textContent = prefix;
   element.appendChild(label);
   element.appendChild(document.createTextNode(detail));
+}
+
+function syncIdle() {
+  const any = ["banner-alarm", "banner-stale", "banner-offline"].some((id) => !document.getElementById(id).hidden);
+  document.getElementById("msg-idle").hidden = any;
 }
 
 function tileState(tile, stateName) {
@@ -167,7 +221,10 @@ function renderEnv(state) {
   text("temp-value", temp === null ? "--C" : temp.toFixed(1) + " C");
   text("humid-value", humid === null ? "--%" : humid.toFixed(0) + " %");
   text("gas-value", gas === null ? "--" : String(Math.round(gas)));
-  text("gas-sub", (sensor.gas_mv === undefined || sensor.gas_mv === null ? "--" : sensor.gas_mv) + " mV");
+  const mv = sensor.gas_mv === undefined || sensor.gas_mv === null ? "--" : sensor.gas_mv;
+  text("gas-sub", mv + " mV · warn " + th.gas_medium + " · alarm " + th.gas_high);
+  text("humid-sub", "RH" + (typeof th.humid_advice === "number" ? " · advice " + th.humid_advice + " %" : ""));
+  text("heat-sub", "warn " + th.hi_moderate_c + " · high " + th.hi_high_c + " · very high " + th.hi_very_high_c + " C");
   const dhtFailed = sensor.dht_ok === false || (temp === null && !stale);
   text("temp-sub", dhtFailed ? "DHT FAIL" : sensor.dht_ok === null || sensor.dht_ok === undefined ? "DHT11" : "DHT OK");
   text("motion-value", sensor.motion ? "DETECTED" : "CLEAR");
@@ -180,10 +237,14 @@ function renderEnv(state) {
   const heatTile = document.getElementById("heat-tile");
   text("heat-label", "HEAT INDEX · 60 S AVG");
   tileState(heatTile, stale ? "stale" : heat !== null && heat >= th.hi_high_c ? "alarm" : heat !== null && heat >= th.hi_moderate_c ? "warn" : "normal");
+  renderRange("temp-range", temp, RANGES.temp, th);
+  renderRange("humid-range", humid, RANGES.humid, th);
+  renderRange("gas-range", gas, RANGES.gas, th);
+  renderRange("heat-range", heat, RANGES.heat, th);
   drawSpark(document.getElementById("temp-spark"), history.temperature);
-  drawSpark(document.getElementById("humid-spark"), history.humidity);
-  drawSpark(document.getElementById("gas-spark"), history.gas_raw);
-  drawSpark(document.getElementById("heat-spark"), history.heat);
+  drawSpark(document.getElementById("humid-spark"), history.humidity, [{ v: th.humid_advice, color: "--warn" }]);
+  drawSpark(document.getElementById("gas-spark"), history.gas_raw, [{ v: th.gas_medium, color: "--warn" }, { v: th.gas_high, color: "--alarm" }]);
+  drawSpark(document.getElementById("heat-spark"), history.heat, [{ v: th.hi_moderate_c, color: "--warn" }, { v: th.hi_high_c, color: "--alarm" }]);
 }
 
 function renderPpe(state) {
@@ -242,70 +303,111 @@ function renderDecision(state) {
   text("last-voice", spoken ? "Voice: " + spoken.text + " · " + spoken.at : "Voice: none");
 }
 
+function personCard() {
+  const card = document.createElement("div");
+  card.className = "person-card";
+  card.innerHTML = '<canvas class="person-crop" width="144" height="192"></canvas><div class="person-info"><div class="person-head"><span class="person-id"></span><span class="status-badge"></span></div><div class="person-sub"></div><div class="person-chips"></div></div>';
+  return card;
+}
+
 function renderPeople(state) {
   const cv = state.cv || {};
   const list = document.getElementById("people-list");
-  const guidance = cv.guidance || {};
-  const guidanceEl = document.getElementById("people-guidance");
-  guidanceEl.hidden = !guidance.text || guidance.level === "none";
-  guidanceEl.textContent = guidance.text || "";
-  guidanceEl.className = "people-guidance " + (guidance.level || "");
-  clearChildren(list);
-  if (!cv.online) {
-    const empty = document.createElement("div"); empty.className = "empty"; empty.textContent = "Camera offline"; list.appendChild(empty); return;
+  const guide = document.getElementById("people-guidance");
+  const g = cv.guidance;
+  if (!cv.online || !g || g.level === "none" || !g.text) guide.hidden = true;
+  else { guide.hidden = false; guide.dataset.level = g.level; guide.textContent = g.text; }
+  const persons = cv.online ? (cv.persons || []).slice() : [];
+  let empty = list.querySelector(".empty");
+  if (!persons.length) {
+    peopleCards.forEach((c) => c.remove());
+    peopleCards.clear();
+    if (!empty) { empty = document.createElement("div"); empty.className = "empty"; list.appendChild(empty); }
+    empty.textContent = cv.online ? "No workers in view" : "Camera offline";
+    return;
   }
-  if (!cv.persons || cv.persons.length === 0) {
-    const empty = document.createElement("div"); empty.className = "empty"; empty.textContent = "No workers in view"; list.appendChild(empty); return;
-  }
-  cv.persons.forEach((p) => {
-    const card = document.createElement("div"); card.className = "person-card";
-    const head = document.createElement("div"); head.className = "person-head";
-    const id = document.createElement("span"); id.textContent = p.id;
-    const status = document.createElement("span");
-    status.textContent = p.status;
-    status.className = "status-badge " + (p.status === "VIOLATION" ? "violation" : p.status === "WARN" ? "warn" : p.status === "TOO_FAR" ? "stale" : "safe");
-    head.appendChild(id); head.appendChild(status); card.appendChild(head);
-    if (p.too_far) {
-      const far = document.createElement("div"); far.className = "empty"; far.textContent = "Too far to check"; card.appendChild(far); list.appendChild(card); return;
-    }
-    const framing = p.framing || p.segment;
-    const framingText = framing === "head" ? "Close-up" : framing === "torso" ? "Waist-up" : "Full body";
-    const segment = document.createElement("div");
-    segment.textContent = framingText + (p.pose ? " · pose" : "");
-    card.appendChild(segment);
-    ["helmet", "vest", "goggles", "gloves", "boots"].forEach((item) => {
-      const state = (p.items || {})[item];
-      if (!state || state === "na") return;
-      const chip = document.createElement("span");
-      chip.className = "chip";
-      if (state === "missing") chip.className += " missing " + (item === "helmet" || item === "vest" ? "primary" : "secondary");
-      if (state === "not_visible") chip.className += " not-visible";
-      chip.textContent = item + (state === "not_visible" ? " ?" : "");
-      card.appendChild(chip);
-    });
+  if (empty) empty.remove();
+  persons.sort((a, b) => (STATUS_ORDER[a.too_far ? "TOO_FAR" : a.status] ?? 9) - (STATUS_ORDER[b.too_far ? "TOO_FAR" : b.status] ?? 9));
+  const seen = new Set();
+  persons.forEach((p) => {
+    seen.add(p.id);
+    let card = peopleCards.get(p.id);
+    if (!card) { card = personCard(); peopleCards.set(p.id, card); }
     list.appendChild(card);
+    card.dataset.status = p.too_far ? "TOO_FAR" : p.status;
+    card.querySelector(".person-id").textContent = p.id;
+    const badge = card.querySelector(".status-badge");
+    badge.textContent = p.too_far ? "TOO FAR" : p.status;
+    badge.className = "status-badge " + (p.too_far ? "far" : p.status === "VIOLATION" ? "violation" : p.status === "WARN" ? "warn" : "safe");
+    const framing = FRAMING_WORD[p.framing || p.segment] || "--";
+    card.querySelector(".person-sub").textContent = p.too_far ? "Too far to check" : framing + (p.pose ? " · pose" : "") + (p.track_id !== null && p.track_id !== undefined ? " · track " + p.track_id : "");
+    const chips = card.querySelector(".person-chips");
+    clearChildren(chips);
+    const items = p.items || {};
+    ITEMS.forEach((item) => {
+      const st = items[item] || ((p.missing || []).includes(item) ? "missing" : (p.present || []).includes(item) ? "worn" : "na");
+      if (st === "na" || p.too_far) return;
+      const chip = document.createElement("span");
+      chip.className = "chip " + st + (st === "missing" ? (item === "helmet" || item === "vest" ? " primary" : " secondary") : "");
+      chip.textContent = item.toUpperCase() + (st === "not_visible" ? " ?" : st === "worn" ? " ✓" : "");
+      chips.appendChild(chip);
+    });
+    WaspCam.crop(p.id, card.querySelector(".person-crop"));
   });
+  peopleCards.forEach((card, id) => { if (!seen.has(id)) { card.remove(); peopleCards.delete(id); } });
+}
+
+function eventClass(type) {
+  const t = String(type || "");
+  if (t.indexOf("CRITICAL") >= 0) return "critical";
+  if (t.indexOf("HIGH") >= 0) return "high";
+  if (t.indexOf("MEDIUM") >= 0) return "medium";
+  return "system";
 }
 
 function renderEvents(state) {
   const body = document.getElementById("events-body");
   clearChildren(body);
-  const alerts = state.alerts || [];
+  const all = state.alerts || [];
+  const alerts = all.filter((a) => {
+    const c = eventClass(a.alert_type);
+    if (eventFilter === "all") return true;
+    if (eventFilter === "high") return c === "high" || c === "critical";
+    return c === eventFilter;
+  });
+  text("events-count", alerts.length + (eventFilter === "all" ? "" : " of " + all.length) + " today");
   if (!alerts.length) {
-    const tr = document.createElement("tr"); const td = document.createElement("td"); td.colSpan = 3; td.textContent = "No events today"; tr.appendChild(td); body.appendChild(tr); return;
+    const tr = document.createElement("tr");
+    const td = document.createElement("td");
+    td.colSpan = 3;
+    td.textContent = all.length ? "No events match this filter" : "No events today";
+    tr.appendChild(td); body.appendChild(tr); return;
   }
   alerts.forEach((alert) => {
     const tr = document.createElement("tr");
-    const time = document.createElement("td"); time.textContent = (alert.timestamp || "").split(" ")[1] || alert.timestamp || "";
-    const type = document.createElement("td"); const badge = document.createElement("span");
-    badge.textContent = alert.alert_type; badge.className = "event-badge";
-    if (alert.alert_type && alert.alert_type.indexOf("HIGH") >= 0) badge.className += " high";
-    if (alert.alert_type && alert.alert_type.indexOf("CRITICAL") >= 0) badge.className += " critical";
-    if (alert.alert_type && alert.alert_type.indexOf("MEDIUM") >= 0) badge.className += " medium";
+    const time = document.createElement("td");
+    const ts = String(alert.timestamp || "");
+    const hhmmss = ts.match(/\d{2}:\d{2}:\d{2}/);
+    time.textContent = hhmmss ? hhmmss[0] : ts;
+    const type = document.createElement("td");
+    const badge = document.createElement("span");
+    badge.className = "event-badge " + eventClass(alert.alert_type);
+    badge.textContent = alert.alert_type;
     type.appendChild(badge);
-    const details = document.createElement("td"); details.textContent = alert.details || "";
+    const details = document.createElement("td");
+    details.textContent = alert.details || "";
+    details.title = alert.details || "";
     tr.appendChild(time); tr.appendChild(type); tr.appendChild(details); body.appendChild(tr);
   });
+}
+
+function initEventFilter() {
+  const buttons = document.querySelectorAll("[data-filter]");
+  buttons.forEach((b) => b.addEventListener("click", () => {
+    eventFilter = b.dataset.filter;
+    buttons.forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    if (latestState) renderEvents(latestState);
+  }));
 }
 
 function renderStatus(state) {
@@ -318,6 +420,7 @@ function renderStatus(state) {
     " · src " + ((state.comm && state.comm.active_tier) || "offline") +
     "   |   CAMERA " + (cv.source || "off") + " · " + modelLabel + " · " + (cv.pose ? "POSE ON" : "POSE OFF") +
     " · CAP " + (((cv.capture || {}).fps_actual === undefined) ? "--" : (cv.capture || {}).fps_actual) + " " + (((cv.capture || {}).fourcc) || "--") +
+    " · VIEW " + (WaspCam.mode() === "live" ? "LIVE" : "FALLBACK") +
     " · FPS " + (cv.fps === undefined ? "0" : cv.fps) +
     " · GPU " + (cv.gpu === null || cv.gpu === undefined ? "--" : cv.gpu + "%") +
     "   |   v" + state.version);
@@ -390,20 +493,7 @@ function renderLinks(state) {
 }
 
 function renderFeed(state) {
-  const cv = state.cv || {};
-  const img = document.getElementById("feed");
-  const off = document.getElementById("cam-off");
-  if (cv.online) {
-    off.style.display = "none";
-    img.alt = "";
-    img.hidden = false;
-    if (!img.getAttribute("src")) img.setAttribute("src", "/video_feed");
-  } else {
-    img.hidden = true;
-    img.removeAttribute("src");
-    img.alt = "";
-    off.style.display = "flex";
-  }
+  WaspCam.setOnline(!!(state.cv && state.cv.online));
 }
 
 function render(state) {
@@ -421,6 +511,7 @@ function render(state) {
   renderStatus(state);
   renderLinks(state);
   renderFeed(state);
+  syncIdle();
 }
 
 async function poll() {
@@ -436,6 +527,7 @@ async function poll() {
     const comm = document.getElementById("comm-chip");
     comm.setAttribute("data-state", "alarm");
     comm.querySelector("span").textContent = "NO DATA";
+    syncIdle();
   }
   setTimeout(poll, POLL_MS);
 }
@@ -519,8 +611,26 @@ function initModeControls() {
   });
 }
 
+function initShortcuts() {
+  document.addEventListener("keydown", (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    const tag = e.target && e.target.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+    const key = e.key.toLowerCase();
+    if (key === "f") { e.preventDefault(); WaspCam.fullscreen(); }
+    else if (key === "e") { e.preventDefault(); WaspLayout.toggleEdit(); }
+    else if (key === "t") { e.preventDefault(); document.getElementById("theme-toggle").click(); }
+    else if (key === "escape") WaspLayout.escape();
+  });
+}
+
 initTheme();
+WaspLayout.init();
+WaspCam.init();
 initReport();
 initClock();
 initModeControls();
+initEventFilter();
+initShortcuts();
+window.addEventListener("wasp:layout", () => { if (latestState) renderEnv(latestState); });
 poll();

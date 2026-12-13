@@ -1,0 +1,53 @@
+@font-face {
+  font-family: "Saira";
+  src: url("../fonts/Saira-Variable.ttf") format("truetype");
+  font-weight: 100 900;
+  font-stretch: 50% 125%;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Saira Stencil One";
+  src: url("../fonts/SairaStencilOne-Regular.ttf") format("truetype");
+  font-display: swap;
+}
+
+:root,
+[data-theme="site-dark"] {
+  --bg: #1d1f22;
+  --panel: #26292d;
+  --panel-2: #2f3337;
+  --line: #3d4247;
+  --text: #e6e6e3;
+  --text-dim: #9a9fa5;
+  --text-faint: #6c7177;
+  --brand: #f5c400;
+  --brand-ink: #111111;
+  --warn: #f5c400;
+  --warn-ink: #111111;
+  --alarm: #d62828;
+  --alarm-ink: #ffffff;
+  --stale: #b06ab3;
+  --link-ok: #7fb77e;
+  --cam-bg: #141517;
+  --cam-hatch: #23262a;
+  --camera-placeholder-text: var(--text-faint);
+  --font-ui: "Saira", "Segoe UI", system-ui, sans-serif;
+  --font-num: "Saira", Bahnschrift, sans-serif;
+  --font-brand: "Saira Stencil One", "Saira", sans-serif;
+  --radius: 4px;
+  --gap: 10px;
+}
+[data-theme="site-light"] {
+  --bg: #d4d4d1;
+  --panel: #e3e3e0;
+  --panel-2: #ececea;
+  --line: #b5b5b1;
+  --text: #1b1b1b;
+  --text-dim: #55554f;
+  --text-faint: #80807a;
+  --stale: #8e3b91;
+  --link-ok: #2e7d32;
+  --cam-bg: #c9c9c6;
+  --cam-hatch: #bdbdb9;
+  --camera-placeholder-text: var(--text-dim);
+}

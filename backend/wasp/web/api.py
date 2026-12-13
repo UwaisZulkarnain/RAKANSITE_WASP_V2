@@ -90,7 +90,7 @@ def build_state(ctx):
         "last_spoken": store.last_spoken(),
         "ppe": {"supported": sorted(supported), "items": ppe_items},
         "thresholds": asdict(cfg.th),
-        "alerts": db.recent_alerts(15, today_only=True),
+        "alerts": db.recent_alerts(60, today_only=True),
         "system": {
             "cuda": bool(__import__("torch").cuda.is_available()),
             "gpu": cv.get("gpu"), "fps": cv.get("fps"), "camera": cv.get("source"),

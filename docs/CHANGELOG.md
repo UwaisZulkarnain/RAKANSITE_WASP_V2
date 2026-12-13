@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added a resizable high-performance dashboard with browser-drawn PPE overlays, range bars, people crops, event filters and a frozen classic view.
+
 - Refined CV checks with pose-based body points, tracking, state smoothing, framing fixes and on-screen guidance. Added MJPG capture handling and private clip evaluation tools.
 
 ## v2.0.0b2 (Dec 2026)

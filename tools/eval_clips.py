@@ -1,4 +1,6 @@
 import json
+import os
+os.environ.setdefault("YOLO_VERBOSE", "False")
 import sys
 from collections import Counter
 from pathlib import Path

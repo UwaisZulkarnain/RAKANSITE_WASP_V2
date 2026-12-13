@@ -11,6 +11,7 @@ class Store:
                           "fps": 0.0, "gpu": None, "classes": [], "last_update": None}
         self._frame = None
         self._frame_id = 0
+        self._live = (None, None, 0)
         self._decision: dict | None = None
         self._last_spoken: dict | None = None
 
@@ -47,6 +48,14 @@ class Store:
     def frame_with_id(self):
         with self._lock:
             return self._frame, self._frame_id
+
+    def set_live(self, frame, meta, frame_id):
+        with self._lock:
+            self._live = (frame, meta, frame_id)
+
+    def live(self):
+        with self._lock:
+            return self._live
 
     def set_decision(self, decision: dict) -> None:
         with self._lock:

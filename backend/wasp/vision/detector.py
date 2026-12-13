@@ -10,6 +10,7 @@ from wasp.vision.draw import draw_banner, draw_people, draw_status_bar, GREEN, R
 from wasp.vision.grabber import FrameGrabber
 from wasp.vision.gpu import GpuMonitor
 from wasp.vision.pipeline import PpePipeline
+from wasp.vision.overlay import build_overlay
 
 
 log = logging.getLogger("wasp.cv")
@@ -45,6 +46,7 @@ class Detector(threading.Thread):
             frame, fid, ts = self.grabber.latest()
             if frame is None:
                 self.store.set_cv({"online": False, "source": None})
+                self.store.set_live(None, None, last_fid)
                 time.sleep(0.5)
                 continue
             if fid == last_fid:
@@ -53,6 +55,20 @@ class Detector(threading.Thread):
             last_fid = fid
             loop_t0 = perf_counter()
             res = self.pipeline.run(frame, time.monotonic())
+            self.store.set_live(
+                frame,
+                build_overlay(
+                    res.persons,
+                    res.items,
+                    res.guidance,
+                    frame.shape,
+                    fid,
+                    fps=rolling_fps,
+                    latency_ms=(time.monotonic() - ts) * 1000,
+                    pose=res.pose_active,
+                ),
+                fid,
+            )
             annotated = frame.copy()
             draw_people(annotated, res.persons, res.items)
             draw_banner(annotated, res.guidance)

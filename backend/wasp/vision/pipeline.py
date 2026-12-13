@@ -55,17 +55,19 @@ class PpePipeline:
         self.class_conf = cfg.cv_class_conf
         self.min_conf = min(self.class_conf.values())
         self.smoother = ItemSmoother(cfg.cv_smooth_frames, cfg.cv_worn_ratio)
+        self.precision_kwargs = {"quantize": 16} if self.half else {}
         zero = np.zeros((cfg.cam_height, cfg.cam_width, 3), dtype=np.uint8)
-        self.ppe.predict(zero, conf=self.min_conf, imgsz=cfg.cv_imgsz, half=self.half, device=self.device, verbose=False)
+        self.ppe.predict(zero, conf=self.min_conf, imgsz=cfg.cv_imgsz, device=self.device, verbose=False,
+                         **self.precision_kwargs)
         if self.pose is not None:
             self.pose.predict(zero, conf=self.class_conf.get("person", 0.45), imgsz=cfg.cv_imgsz,
-                              half=self.half, device=self.device, verbose=False)
+                              device=self.device, verbose=False, **self.precision_kwargs)
 
     def run(self, frame, now):
         t0 = perf_counter()
         ppe_result = self.ppe.predict(
             frame, conf=self.min_conf, imgsz=self.cfg.cv_imgsz,
-            half=self.half, device=self.device, verbose=False,
+            device=self.device, verbose=False, **self.precision_kwargs,
         )[0]
         names = ppe_result.names
         dets = []
@@ -86,7 +88,7 @@ class PpePipeline:
             pose_result = self.pose.track(
                 frame, persist=True, tracker="bytetrack.yaml",
                 conf=self.class_conf.get("person", 0.45),
-                imgsz=self.cfg.cv_imgsz, half=self.half,
+                imgsz=self.cfg.cv_imgsz, **self.precision_kwargs,
                 device=self.device, verbose=False,
             )[0]
             boxes = pose_result.boxes
@@ -107,7 +109,7 @@ class PpePipeline:
                 track_result = self.ppe.track(
                     frame, persist=True, tracker="bytetrack.yaml",
                     conf=self.min_conf, imgsz=self.cfg.cv_imgsz,
-                    half=self.half, device=self.device, verbose=False,
+                    device=self.device, verbose=False, **self.precision_kwargs,
                 )[0]
                 ids = track_result.boxes.id
                 for i, box in enumerate(track_result.boxes):
@@ -159,6 +161,8 @@ class PpePipeline:
                 "vest_unverified": summary["vest_unverified"],
                 "status": summary["status"],
                 "too_far": too_far,
+                "zones": person_zones[i],
+                "kp": person["pts"],
             })
         t3 = perf_counter()
         self.smoother.prune(now)

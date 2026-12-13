@@ -63,6 +63,8 @@ class Config:
     cv_min_person_px: int
     cv_smooth_frames: int
     cv_worn_ratio: float
+    live_jpeg_quality: int
+    live_max_fps: int
     model_label: str
     camera_indices: tuple
     use_xiao_cam: bool
@@ -141,6 +143,8 @@ def load_config() -> Config:
         cv_min_person_px=_env("WASP_CV_MIN_PERSON_PX", 120, int),
         cv_smooth_frames=_env("WASP_CV_SMOOTH_FRAMES", 10, int),
         cv_worn_ratio=_env("WASP_CV_WORN_RATIO", 0.4, float),
+        live_jpeg_quality=_env("WASP_LIVE_JPEG_QUALITY", 80, int),
+        live_max_fps=_env("WASP_LIVE_MAX_FPS", 30, int),
         model_label=model_path.stem,
         camera_indices=_env("WASP_CAMERAS", (0, 1, 2), tuple),
         use_xiao_cam=_env("WASP_USE_XIAO_CAM", False, bool),

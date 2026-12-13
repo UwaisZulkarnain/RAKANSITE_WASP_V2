@@ -59,6 +59,10 @@ The CV layer uses Bon's YOLO26s PPE model plus a small pose model for body point
 
 Record private clips with `tools\record_clip.py NAME [SECONDS]`. Add expected observations to `data\eval\expected.json`, then evaluate them with `tools\eval_clips.py`.
 
+## Dashboard
+
+I can resize and move every panel in the HMI with **EDIT LAYOUT** or `E`. Monitor and Camera Focus presets are available, and the browser remembers the layout; **RESET** restores the default. Double-click a panel header or use its maximize button, press `F` for camera fullscreen, and `T` for the theme. Camera controls let me toggle MARKERS, LABELS, ITEMS and POINTS; `?layout=camera` selects the camera preset, `?cam=mjpeg` forces fallback video, and `?cam=off` pauses it. `/classic` keeps the original dashboard.
+
 ## Team
 
 - Uwais: backend, integration and v2 rebuild

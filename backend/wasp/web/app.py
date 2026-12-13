@@ -9,6 +9,7 @@ from flask_cors import CORS
 
 from wasp.web.api import build_state, legacy_cv, legacy_sensor
 from wasp.reports.ondemand import generate as generate_report
+from wasp.web.live import LiveFeed
 
 
 @dataclass
@@ -25,10 +26,24 @@ def create_app(ctx: AppContext) -> Flask:
     app = Flask(__name__, template_folder="templates", static_folder="static")
     CORS(app)
     cfg, store, db = ctx.cfg, ctx.store, ctx.db
+    live = LiveFeed(
+        store,
+        getattr(cfg, "live_jpeg_quality", 80),
+        getattr(cfg, "live_max_fps", 30),
+    )
 
     @app.route("/")
     def index():
         return render_template("index.html")
+
+    @app.route("/classic")
+    def classic():
+        return render_template("classic.html")
+
+    @app.route("/api/cv/live")
+    def cv_live():
+        return Response(live.stream(), mimetype="text/event-stream",
+                        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
     @app.route("/video_feed")
     def video_feed():

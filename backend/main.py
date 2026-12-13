@@ -1,4 +1,5 @@
 import os
+os.environ.setdefault("YOLO_VERBOSE", "False")
 os.environ.setdefault("OPENCV_LOG_LEVEL", "ERROR")
 
 import logging
