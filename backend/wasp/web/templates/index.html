@@ -3,12 +3,21 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="/static/js/theme.js"></script>
+  <link rel="icon" href="/static/img/wasp-icon.svg" type="image/svg+xml">
+  <link rel="icon" href="/static/img/favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="/static/img/apple-touch-icon.png">
+  <meta name="theme-color" content="#1d1f22">
   <title>WASP · Site HMI</title>
   <link rel="stylesheet" href="/static/vendor/gridstack/gridstack.min.css">
   <link rel="stylesheet" href="/static/css/tokens.css">
   <link rel="stylesheet" href="/static/css/app.css">
   <link rel="stylesheet" href="/static/css/layout.css">
+  <link rel="stylesheet" href="/static/css/skins.css">
+  <link rel="stylesheet" href="/static/css/addons.css">
   <script src="/static/vendor/gridstack/gridstack-all.js" defer></script>
+  <script src="/static/js/camera_view.js" defer></script>
+  <script src="/static/js/camera_fx.js" defer></script>
   <script src="/static/js/camera.js" defer></script>
   <script src="/static/js/layout.js" defer></script>
   <script src="/static/js/app.js" defer></script>
@@ -16,13 +25,23 @@
 <body data-risk="LOW">
 <div class="app">
   <header class="header">
-    <div class="header-left"><div class="brand">WASP</div><div class="zone">ZONE A</div></div>
+    <div class="header-left"><div class="brand has-logo" title="WASP · Warden Autonomous Safety Platform">
+  <svg class="brand-mark" viewBox="0 0 48 48" aria-hidden="true"><path d="M20 6H9V24C9 34 16.5 40 24 43C31.5 40 39 34 39 24V6H28" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round"/><path d="M24 2L28.5 10H19.5Z" fill="currentColor"/><path d="M15 16L19 32L24 22L29 32L33 16" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/><path d="M9 20H4M39 20H44" stroke="currentColor" stroke-width="2.5"/><circle cx="3.5" cy="20" r="2.4" fill="currentColor"/><circle cx="44.5" cy="20" r="2.4" fill="currentColor"/></svg>
+  <span class="brand-word" aria-hidden="true">W<svg viewBox="0 0 44 40"><path d="M22 0L44 40H0Z"/><circle class="dot" cx="22" cy="27" r="4.5"/></svg>SP</span>
+  <span class="wasp-sr">WASP</span>
+</div><div class="zone">ZONE A</div></div>
     <div id="risk-chip" class="risk-chip"><span id="risk-word">LOW</span><span id="risk-tier">TIER 1</span></div>
     <div class="header-right">
       <div id="comm-chip" class="comm-chip"><i></i><span>NO DATA</span></div>
       <div id="cam-chip" class="cam-chip">CAM OFF</div>
       <div id="clock" class="clock">--:--:--</div>
       <button id="layout-toggle" class="ghost" type="button" aria-pressed="false" title="Edit layout (E)">EDIT LAYOUT</button>
+      <select id="skin-select" class="skin-select" aria-label="Skin" title="Skin (S)">
+          <option value="site">SITE</option>
+          <option value="steel">STEEL</option>
+          <option value="carbon">CARBON</option>
+          <option value="field">FIELD</option>
+        </select>
       <button id="theme-toggle" class="ghost" type="button" title="Theme (T)">THEME</button>
       <button id="report-button" class="report" type="button">Generate report</button>
     </div>
@@ -54,6 +73,8 @@
               <button class="tool" type="button" data-layer="labels" aria-pressed="true" title="Worker tags">LABELS</button>
               <button class="tool" type="button" data-layer="items" aria-pressed="false" title="Raw PPE detections">ITEMS</button>
               <button class="tool" type="button" data-layer="points" aria-pressed="false" title="Body points">POINTS</button>
+              <button id="cam-fit" class="cam-tool" type="button" aria-pressed="false" title="Fit the whole frame (off = fill the panel)">FIT</button>
+              <button id="cam-fx" class="cam-tool" type="button" aria-pressed="true" title="Overlay effects">FX</button>
               <button class="tool icon" type="button" id="cam-snap" aria-label="Save snapshot" title="Snapshot"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 5h3l1.2-2h3.6L11 5h3v8H2z"/><circle cx="8" cy="9" r="2.5"/></svg></button>
               <button class="tool icon" type="button" id="cam-full" aria-label="Fullscreen" title="Fullscreen (F)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M1.5 5.5v-4h4M10.5 1.5h4v4M14.5 10.5v4h-4M5.5 14.5h-4v-4"/></svg></button>
             </span>

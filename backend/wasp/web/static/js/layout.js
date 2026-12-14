@@ -3,13 +3,13 @@ const WaspLayout = (() => {
   const ROWS = 24;
   const PRESETS = {
     monitor: [
-      { id:"camera",x:0,y:0,w:7,h:15 }, { id:"people",x:0,y:15,w:4,h:9 }, { id:"events",x:4,y:15,w:3,h:9 },
-      { id:"decision",x:7,y:0,w:5,h:4 }, { id:"environment",x:7,y:4,w:5,h:10 },
+      { id:"camera",x:0,y:0,w:7,h:16 }, { id:"people",x:0,y:16,w:3,h:8 }, { id:"events",x:3,y:16,w:4,h:8 },
+      { id:"decision",x:7,y:0,w:5,h:5 }, { id:"environment",x:7,y:5,w:5,h:9 },
       { id:"ppe",x:7,y:14,w:2,h:10 }, { id:"links",x:9,y:14,w:3,h:10 }
     ],
     camera: [
-      { id:"camera",x:0,y:0,w:9,h:17 }, { id:"people",x:0,y:17,w:5,h:7 }, { id:"events",x:5,y:17,w:4,h:7 },
-      { id:"decision",x:9,y:0,w:3,h:4 }, { id:"environment",x:9,y:4,w:3,h:10 },
+      { id:"camera",x:0,y:0,w:9,h:17 }, { id:"people",x:0,y:17,w:4,h:7 }, { id:"events",x:4,y:17,w:5,h:7 },
+      { id:"decision",x:9,y:0,w:3,h:5 }, { id:"environment",x:9,y:5,w:3,h:9 },
       { id:"ppe",x:9,y:14,w:3,h:5 }, { id:"links",x:9,y:19,w:3,h:5 }
     ]
   };

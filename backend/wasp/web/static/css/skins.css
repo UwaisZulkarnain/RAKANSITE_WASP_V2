@@ -1,0 +1,136 @@
+/* Extra skins. Site (tokens.css) stays the default and is not touched here.
+   Skin rules use :where() so they carry the same weight as the base selector:
+   they replace the base look but never beat state rules (alarm, warn, stale). */
+
+@font-face { font-family: "IBM Plex Sans"; src: url("../fonts/ibm-plex-sans-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "IBM Plex Sans"; src: url("../fonts/ibm-plex-sans-latin-500-normal.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "IBM Plex Sans"; src: url("../fonts/ibm-plex-sans-latin-600-normal.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "IBM Plex Sans"; src: url("../fonts/ibm-plex-sans-latin-700-normal.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "IBM Plex Mono"; src: url("../fonts/ibm-plex-mono-latin-500-normal.woff2") format("woff2"); font-weight: 400 500; font-display: swap; }
+@font-face { font-family: "IBM Plex Mono"; src: url("../fonts/ibm-plex-mono-latin-600-normal.woff2") format("woff2"); font-weight: 600 900; font-display: swap; }
+@font-face { font-family: "Space Grotesk"; src: url("../fonts/space-grotesk-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Space Grotesk"; src: url("../fonts/space-grotesk-latin-500-normal.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Space Grotesk"; src: url("../fonts/space-grotesk-latin-700-normal.woff2") format("woff2"); font-weight: 600 900; font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; src: url("../fonts/jetbrains-mono-latin-500-normal.woff2") format("woff2"); font-weight: 400 500; font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; src: url("../fonts/jetbrains-mono-latin-700-normal.woff2") format("woff2"); font-weight: 600 900; font-display: swap; }
+@font-face { font-family: "Barlow Condensed"; src: url("../fonts/barlow-condensed-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Barlow Condensed"; src: url("../fonts/barlow-condensed-latin-500-normal.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Barlow Condensed"; src: url("../fonts/barlow-condensed-latin-600-normal.woff2") format("woff2"); font-weight: 600; font-display: swap; }
+@font-face { font-family: "Barlow Condensed"; src: url("../fonts/barlow-condensed-latin-700-normal.woff2") format("woff2"); font-weight: 700 900; font-display: swap; }
+@font-face { font-family: "Oswald"; src: url("../fonts/oswald-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Oswald"; src: url("../fonts/oswald-latin-500-normal.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Oswald"; src: url("../fonts/oswald-latin-600-normal.woff2") format("woff2"); font-weight: 600 900; font-display: swap; }
+
+/* ---------- STEEL: control-room, compact, filled headers ---------- */
+[data-theme^="steel-"] {
+  --font-ui: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-num: "IBM Plex Mono", Consolas, monospace;
+  --font-brand: "IBM Plex Sans", "Segoe UI", sans-serif;
+  --radius: 2px;
+  --gap: 6px;
+}
+[data-theme="steel-dark"] {
+  --bg: #141b24; --panel: #1b2430; --panel-2: #222d3b; --line: #2f3d4f;
+  --text: #dfe7f0; --text-dim: #8fa0b3; --text-faint: #6a7b8e;
+  --brand: #5b9bd5; --brand-ink: #0b1620;
+  --warn: #f5c400; --warn-ink: #111111; --warn-text: #f5c400;
+  --alarm: #d93a3f; --alarm-ink: #ffffff;
+  --stale: #b68ad8; --link-ok: #6fbf9a;
+  --cam-bg: #0e141b; --cam-hatch: #18212c; --camera-placeholder-text: var(--text-dim);
+}
+[data-theme="steel-light"] {
+  --bg: #d7dee6; --panel: #e9eef3; --panel-2: #f3f6f9; --line: #b3c0cd;
+  --text: #142030; --text-dim: #4b5b6d; --text-faint: #6b7a8b;
+  --brand: #2f6ea8; --brand-ink: #ffffff;
+  --warn: #f5c400; --warn-ink: #111111; --warn-text: #7a5c00;
+  --alarm: #c62828; --alarm-ink: #ffffff;
+  --stale: #8e3b91; --link-ok: #2e7d5b;
+  --cam-bg: #c8d1db; --cam-hatch: #bcc6d1; --camera-placeholder-text: var(--text-dim);
+}
+:where([data-theme^="steel-"]) .panel-header {
+  background: var(--panel-2); color: var(--text);
+  font: 600 12px var(--font-brand); letter-spacing: 1px; text-transform: uppercase;
+}
+
+/* ---------- CARBON: brutalist mono, hard lines, inverted headers ---------- */
+[data-theme^="carbon-"] {
+  --font-ui: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-num: "JetBrains Mono", Consolas, monospace;
+  --font-brand: "Space Grotesk", "Segoe UI", sans-serif;
+  --radius: 0px;
+  --gap: 8px;
+}
+[data-theme="carbon-dark"] {
+  --bg: #000000; --panel: #000000; --panel-2: #111111; --line: #f4f4f4;
+  --text: #f4f4f4; --text-dim: #bdbdbd; --text-faint: #8a8a8a;
+  --brand: #f4f4f4; --brand-ink: #000000;
+  --warn: #ffd000; --warn-ink: #000000; --warn-text: #ffd000;
+  --alarm: #ff3b30; --alarm-ink: #000000;
+  --stale: #c58af0; --link-ok: #7ddc9b;
+  --head-bg: #f4f4f4; --head-ink: #000000;
+  --cam-bg: #000000; --cam-hatch: #161616; --camera-placeholder-text: var(--text-dim);
+}
+[data-theme="carbon-light"] {
+  --bg: #ffffff; --panel: #ffffff; --panel-2: #f1f1f1; --line: #0a0a0a;
+  --text: #0a0a0a; --text-dim: #333333; --text-faint: #5e5e5e;
+  --brand: #0a0a0a; --brand-ink: #ffffff;
+  --warn: #ffcc00; --warn-ink: #000000; --warn-text: #7a5c00;
+  --alarm: #d00000; --alarm-ink: #ffffff;
+  --stale: #7b2d8e; --link-ok: #1b7f3b;
+  --head-bg: #0a0a0a; --head-ink: #ffffff;
+  --cam-bg: #e6e6e6; --cam-hatch: #d6d6d6; --camera-placeholder-text: var(--text-dim);
+}
+:where([data-theme^="carbon-"]) .panel { border-width: 2px; }
+:where([data-theme^="carbon-"]) .panel-header {
+  background: var(--head-bg); color: var(--head-ink); border-bottom: 2px solid var(--head-bg);
+  font: 700 12px var(--font-brand); letter-spacing: 2px; text-transform: uppercase;
+  --text: var(--head-ink); --text-dim: var(--head-ink); --text-faint: var(--head-ink);
+  --line: var(--head-ink); --panel: var(--head-bg); --panel-2: var(--head-bg);
+}
+:where([data-theme^="carbon-"]) .brand { border-right: 2px solid var(--line); }
+
+/* ---------- FIELD: rugged utility, roomy, cut corners, accent rail ---------- */
+[data-theme^="field-"] {
+  --font-ui: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --font-num: "Oswald", "Arial Narrow", sans-serif;
+  --font-brand: "Oswald", "Arial Narrow", sans-serif;
+  --radius: 3px;
+  --gap: 12px;
+}
+[data-theme="field-dark"] {
+  --bg: #1a1c16; --panel: #23261d; --panel-2: #2c3024; --line: #3f4434;
+  --text: #ece8d6; --text-dim: #a7a58e; --text-faint: #7d7b68;
+  --brand: #c8b273; --brand-ink: #1a1c16;
+  --warn: #f5c400; --warn-ink: #111111; --warn-text: #f5c400;
+  --alarm: #d62828; --alarm-ink: #ffffff;
+  --stale: #b48ad0; --link-ok: #9cc27a;
+  --cam-bg: #15170f; --cam-hatch: #22251b; --camera-placeholder-text: var(--text-dim);
+}
+[data-theme="field-light"] {
+  --bg: #e4e1d3; --panel: #efece0; --panel-2: #f7f5ee; --line: #c3bfa8;
+  --text: #23261d; --text-dim: #5c5a48; --text-faint: #7a7862;
+  --brand: #5f6b3a; --brand-ink: #ffffff;
+  --warn: #f5c400; --warn-ink: #111111; --warn-text: #735600;
+  --alarm: #c62828; --alarm-ink: #ffffff;
+  --stale: #8e3b91; --link-ok: #3f7a2a;
+  --cam-bg: #d6d2c2; --cam-hatch: #cbc6b3; --camera-placeholder-text: var(--text-dim);
+}
+:where([data-theme^="field-"]) .panel-header {
+  color: var(--text); border-left: 4px solid var(--brand);
+  font: 500 14px var(--font-brand); letter-spacing: 1.5px; text-transform: uppercase;
+}
+:where([data-theme^="field-"]) .brand { clip-path: polygon(0 0, 100% 0, calc(100% - 16px) 100%, 0 100%); padding-right: 30px; }
+@supports (corner-shape: bevel) {
+  :where([data-theme^="field-"]) .panel { border-radius: 12px; corner-shape: bevel; }
+}
+
+/* ---------- Light skins: hazard yellow is fill-only; yellow TEXT uses --warn-text so it stays readable ---------- */
+:where([data-theme="steel-light"], [data-theme="carbon-light"], [data-theme="field-light"]) .decision-risk[data-risk="MEDIUM"],
+:where([data-theme="steel-light"], [data-theme="carbon-light"], [data-theme="field-light"]) .link-chip[data-state="down"],
+:where([data-theme="steel-light"], [data-theme="carbon-light"], [data-theme="field-light"]) .mode-summary #mode-warning,
+:where([data-theme="steel-light"], [data-theme="carbon-light"], [data-theme="field-light"]) .panel-meta[data-state="warn"],
+:where([data-theme="steel-light"], [data-theme="carbon-light"], [data-theme="field-light"]) .net-state[data-state="warn"],
+:where([data-theme="steel-light"], [data-theme="carbon-light"], [data-theme="field-light"]) .net-note[data-tone="warn"] {
+  color: var(--warn-text);
+  border-color: var(--warn-text);
+}

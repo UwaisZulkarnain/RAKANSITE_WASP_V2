@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added Steel, Carbon and Field skins, WASP logo and icons, camera FILL/FIT with overlay effects, updated layout presets, branded PDF reports, setup page logo assets and look-check tools.
+
 - Added multi-hotspot WiFi, laptop auto-find, phone setup page, conservative auto-switching and dashboard network controls; cloud uploads now occur only when Cloud copy is ticked or CLOUD mode is selected.
 
 - Added a resizable high-performance dashboard with browser-drawn PPE overlays, range bars, people crops, event filters and a frozen classic view.

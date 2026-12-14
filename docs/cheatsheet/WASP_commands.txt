@@ -10,6 +10,9 @@ BACKEND
 DASHBOARD
 http://localhost:5000
 http://localhost:5000/?theme=site-light
+S cycles skins; T toggles light/dark.
+URL: ?skin=steel, ?theme=carbon-light, ?camfit=fit, ?fx=off
+Camera buttons: FIT and FX.
 
 FIRMWARE
 C:\Users\uwais\.platformio\penv\Scripts\platformio.exe -d firmware\xiao_sensor_node run
@@ -21,6 +24,11 @@ TESTS
 .\.venv\Scripts\python.exe -m pytest -q tests
 .\.venv\Scripts\python.exe tools\comm_selftest.py
 .\.venv\Scripts\python.exe tools\tts_check.py
+.\.venv\Scripts\python.exe tools\fetch_fonts.py
+.\.venv\Scripts\python.exe tools\make_brand_assets.py
+.\.venv\Scripts\python.exe tools\contrast_check.py
+.\.venv\Scripts\python.exe tools\ui_check.py
+node tools\camera_view_test.js
 
 LIVE CHECKS
 .\.venv\Scripts\python.exe tools\state_probe.py

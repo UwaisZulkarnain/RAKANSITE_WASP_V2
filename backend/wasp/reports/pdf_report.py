@@ -16,6 +16,7 @@ from reportlab.lib import colors
 from reportlab.lib.units import cm
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.enums import TA_CENTER, TA_LEFT, TA_RIGHT
+from .brand import LogoBand, page_header
 from reportlab.platypus import (
     SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle,
     Image as RLImage, HRFlowable, KeepTogether, PageBreak
@@ -115,28 +116,7 @@ def save_violation_screenshot(frame, cv_state: dict, reports_dir: str) -> str | 
 # ── PDF sections ───────────────────────────────────────────────────────────────
 
 def _cover_page(story, styles, generated_at: str, site: str, shot_count: int):
-    cover_data = [[Paragraph("WASP", styles["cover_title"])]]
-    cover_tbl = Table(cover_data, colWidths=[16 * cm])
-    cover_tbl.setStyle(TableStyle([
-        ("BACKGROUND",    (0, 0), (-1, -1), DARK),
-        ("TOPPADDING",    (0, 0), (-1, -1), 28),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
-        ("LEFTPADDING",   (0, 0), (-1, -1), 8),
-        ("RIGHTPADDING",  (0, 0), (-1, -1), 8),
-    ]))
-    story.append(cover_tbl)
-    story.append(Spacer(1, 4))
-
-    sub_data = [[Paragraph("Warden Autonomous Safety Platform", styles["cover_sub"])]]
-    sub_tbl = Table(sub_data, colWidths=[16 * cm])
-    sub_tbl.setStyle(TableStyle([
-        ("BACKGROUND",    (0, 0), (-1, -1), colors.HexColor("#991b1b")),
-        ("TOPPADDING",    (0, 0), (-1, -1), 8),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
-        ("LEFTPADDING",   (0, 0), (-1, -1), 8),
-        ("RIGHTPADDING",  (0, 0), (-1, -1), 8),
-    ]))
-    story.append(sub_tbl)
+    story.append(LogoBand(16 * cm, title="SAFETY REPORT"))
     story.append(Spacer(1, 18))
 
     story.append(Paragraph("<b>ON-DEMAND SAFETY REPORT</b>", styles["cover_meta"]))
@@ -144,7 +124,6 @@ def _cover_page(story, styles, generated_at: str, site: str, shot_count: int):
     story.append(Paragraph(f"Location: {site}", styles["cover_meta"]))
     story.append(Paragraph(f"Violation screenshots captured this session: {shot_count}", styles["cover_meta"]))
     story.append(HRFlowable(width="100%", thickness=1, color=RED, spaceAfter=16))
-
 
 def _summary_table(story, styles, sensor_data: dict, cv_state: dict, ml_result: dict | None):
     story.append(Paragraph("1. Site Snapshot", styles["section"]))
@@ -461,5 +440,5 @@ def generate_report(
     _recent_alerts(story, styles, db_path)
     _footer_note(story, styles, generated_at)
 
-    doc.build(story)
+    doc.build(story, onLaterPages=page_header)
     return output_path

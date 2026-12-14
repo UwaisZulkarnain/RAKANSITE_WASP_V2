@@ -16,6 +16,7 @@
 #include <Preferences.h>
 #include <strings.h>
 
+#include "portal_logo.h"
 #if __has_include("secrets.h")
 #include "secrets.h"
 #else
@@ -700,8 +701,11 @@ void portalPage() {
             "label{display:block;margin:14px 0 4px;font-size:14px}"
             "input{width:100%;box-sizing:border-box;padding:10px;font-size:16px;background:#26292d;color:#e6e6e3;border:1px solid #3d4247;border-radius:4px}"
             "button{margin-top:16px;width:100%;padding:12px;font-size:16px;background:#f5c400;color:#111;border:0;border-radius:4px}"
-            "ul{padding-left:18px;color:#9a9fa5;font-size:14px}</style></head><body>"
-            "<h1>WASP setup</h1><p>Add a WiFi network for this sensor node. 2.4 GHz only.</p>"
+            "ul{padding-left:18px;color:#9a9fa5;font-size:14px}");
+  html += PORTAL_LOGO_CSS;
+  html += F("</style></head><body>");
+  html += PORTAL_LOGO_HTML;
+  html += F("<h1>WASP setup</h1><p>Add a WiFi network for this sensor node. 2.4 GHz only.</p>"
             "<form method='POST' action='/save'><label for='s'>Network</label>"
             "<input id='s' name='ssid' list='nets' maxlength='32' required><datalist id='nets'>");
   xSemaphoreTake(netMutex, portMAX_DELAY);

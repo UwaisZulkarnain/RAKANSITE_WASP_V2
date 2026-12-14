@@ -18,6 +18,8 @@ XIAO sensor node -> LAN / serial / cloud -> source manager -> Store -> 2 Hz deci
 | `backend/wasp/reports/` | Daily and on-demand PDF/text reports |
 | `backend/wasp/web/` | Flask API and Site HMI |
 
+The dashboard uses `theme.js`, `camera_view.js` and `camera_fx.js` for skin selection and camera presentation, with `skins.css` and `addons.css` for the new look. `backend/wasp/reports/brand.py` draws report logos as vectors.
+
 ## Decision rules
 
 | Input | LOW | MEDIUM | HIGH | CRITICAL |

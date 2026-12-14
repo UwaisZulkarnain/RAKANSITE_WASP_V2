@@ -279,27 +279,6 @@ function setBadge(el, risk) {
   el.textContent = risk;
 }
 
-function setTheme() {
-  const params = new URLSearchParams(window.location.search);
-  let theme = params.get("theme");
-  if (!theme) {
-    try { theme = localStorage.getItem("wasp-theme"); } catch (_) {}
-  }
-  if (theme !== "site-light") theme = "site-dark";
-  document.documentElement.setAttribute("data-theme", theme);
-  document.getElementById("theme-toggle").textContent = theme === "site-light" ? "DARK" : "LIGHT";
-}
-
-function initTheme() {
-  setTheme();
-  document.getElementById("theme-toggle").addEventListener("click", () => {
-    const next = document.documentElement.getAttribute("data-theme") === "site-dark" ? "site-light" : "site-dark";
-    document.documentElement.setAttribute("data-theme", next);
-    document.getElementById("theme-toggle").textContent = next === "site-light" ? "DARK" : "LIGHT";
-    try { localStorage.setItem("wasp-theme", next); } catch (_) {}
-  });
-}
-
 function pushHistory(state) {
   const sensor = state.sensor || {};
   if (sensor.seq !== undefined && sensor.seq === lastSeq) return;
@@ -867,12 +846,12 @@ function initShortcuts() {
     const key = e.key.toLowerCase();
     if (key === "f") { e.preventDefault(); WaspCam.fullscreen(); }
     else if (key === "e") { e.preventDefault(); WaspLayout.toggleEdit(); }
-    else if (key === "t") { e.preventDefault(); document.getElementById("theme-toggle").click(); }
+    else if (key === "t") { e.preventDefault(); window.WASPTheme.toggleMode(); }
+    else if (key === "s") { e.preventDefault(); window.WASPTheme.cycleSkin(); }
     else if (key === "escape") WaspLayout.escape();
   });
 }
 
-initTheme();
 WaspLayout.init();
 WaspCam.init();
 initReport();
