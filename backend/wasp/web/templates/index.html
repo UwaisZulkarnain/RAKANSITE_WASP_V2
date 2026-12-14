@@ -128,7 +128,7 @@
           <div class="tile" id="humid-tile"><div class="tile-label">HUMIDITY</div><div class="tile-value" id="humid-value">--<span>%</span></div><div class="range" id="humid-range"><i class="range-ptr"></i></div><div class="tile-sub" id="humid-sub">RH</div><canvas class="spark" id="humid-spark"></canvas></div>
           <div class="tile" id="gas-tile"><div class="tile-label">GAS</div><div class="tile-value" id="gas-value">--</div><div class="range" id="gas-range"><i class="range-ptr"></i></div><div class="tile-sub" id="gas-sub">-- mV</div><canvas class="spark" id="gas-spark"></canvas></div>
           <div class="tile" id="motion-tile" data-state="normal"><div class="tile-label">MOTION</div><div class="tile-value" id="motion-value">--</div><div class="tile-sub">PIR</div></div>
-          <div class="tile heat-row" id="heat-tile"><div class="tile-label" id="heat-label">HEAT INDEX · 60 S AVG</div><div class="tile-value" id="heat-value">--<span>C</span></div><div class="range" id="heat-range"><i class="range-ptr"></i></div><div class="tile-sub" id="heat-sub"></div><canvas class="spark" id="heat-spark"></canvas></div>
+          <div class="tile heat-row" id="heat-tile"><div class="tile-label" id="heat-label">HEAT INDEX<span class="label-extra"> · 60 S AVG</span></div><div class="tile-value" id="heat-value">--<span>C</span></div><div class="range" id="heat-range"><i class="range-ptr"></i></div><div class="tile-sub" id="heat-sub"></div><canvas class="spark" id="heat-spark"></canvas></div>
         </div>
       </section></div></div>
       <div class="grid-stack-item" gs-id="ppe" gs-min-w="2" gs-min-h="4"><div class="grid-stack-item-content"><section class="panel ppe-panel">
@@ -164,7 +164,7 @@
             </div>
             <div class="ins-summary">
               <div><span class="ins-label">PEOPLE SEEN</span><b data-bind="people">--</b></div>
-              <div><span class="ins-label">ALERTS</span><b data-bind="alerts">--</b></div>
+              <div title="Each time risk rose to HIGH or MEDIUM today; 30 s reminders not counted"><span class="ins-label">ALARMS</span><b data-bind="alerts">--</b></div>
               <div><span class="ins-label">MOST MISSED</span><b data-bind="missed">--</b></div>
               <div><span class="ins-label">WORST HOUR</span><b data-bind="worst">--</b></div>
             </div>

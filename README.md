@@ -63,7 +63,7 @@ Record private clips with `tools\record_clip.py NAME [SECONDS]`. Add expected ob
 
 I can resize and move every panel in the HMI with **EDIT LAYOUT** or `E`. Monitor and Camera Focus presets are available, and the browser remembers the layout; **RESET** restores the default. Double-click a panel header or use its maximize button, press `F` for camera fullscreen, and `T` for the theme. Camera controls let me toggle MARKERS, LABELS, ITEMS and POINTS; `?layout=camera` selects the camera preset, `?cam=mjpeg` forces fallback video, and `?cam=off` pauses it. `/classic` keeps the original dashboard.
 
-Two more layouts sit in the LAYOUT dropdown (or `L`). **Rails** puts People and Events on glass rails inside the camera panel, with a SITE TODAY strip below. **Showcase** is the big-screen view: risk ribbon, safe-time board, last-hour risk timeline, PPE compliance and a heat index gauge. `C` cycles the environment colours (auto, grey, soft, full). Each MEDIUM/HIGH/CRITICAL alert keeps a small snapshot in `data\snapshots` for 7 days, shown on its event card.
+Two more layouts sit in the LAYOUT dropdown (or `L`). **Rails** puts People and Events on glass rails inside the camera panel, with a SITE TODAY strip below. **Showcase** is the big-screen view: risk ribbon, safe-time board, last-hour risk timeline, PPE compliance and a heat index gauge. `C` cycles the environment colours (auto, grey, soft, full). Each MEDIUM/HIGH/CRITICAL alert keeps a small snapshot in `data\snapshots` for 7 days, shown on its event card. The engine repeats RISK_HIGH every 30 s while an alarm stays on, so the event list merges those repeats into one entry with a count, and SITE TODAY counts alarms, not reminders.
 
 ## Team
 

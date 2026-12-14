@@ -1,6 +1,26 @@
 from dataclasses import asdict
 
 
+EVENT_ROWS = 600
+EVENT_GROUPS = 60
+
+
+def group_alerts(rows, limit=EVENT_GROUPS):
+    """Merge back-to-back identical alerts (newest first) into one entry with a count.
+    The engine repeats RISK_HIGH every 30 s while an alarm stays on; the table keeps every row."""
+    groups = []
+    for row in rows:
+        last = groups[-1] if groups else None
+        if last and last.get("alert_type") == row.get("alert_type") and last.get("details") == row.get("details"):
+            last["count"] += 1
+            last["first"] = row.get("timestamp")
+            continue
+        if len(groups) >= limit:
+            break
+        groups.append({**row, "count": 1, "first": row.get("timestamp")})
+    return groups
+
+
 def legacy_sensor(s):
     return {
         "temperature": s.get("temperature"),
@@ -91,7 +111,7 @@ def build_state(ctx):
     } for p in persons]
     cv_public = {**cv, "persons": compact_persons}
     cv_public.pop("bbox", None)
-    alerts = db.recent_alerts(60, today_only=True)
+    alerts = group_alerts(db.recent_alerts(EVENT_ROWS, today_only=True))
     insights = getattr(ctx, "insights", None)
     for alert in alerts:
         alert["snap"] = bool(insights and insights.has_snapshot(alert.get("id")))

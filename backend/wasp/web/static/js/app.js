@@ -427,15 +427,19 @@ function syncIdle() {
   document.getElementById("msg-idle").hidden = any;
 }
 
+const TILE_WORD = { warn: " WARN", alarm: " ALARM", stale: " STALE", na: " N/A" };
+
 function tileState(tile, stateName) {
   tile.setAttribute("data-state", stateName);
   const label = tile.querySelector(".tile-label");
-  if (!label.dataset.base) label.dataset.base = label.textContent;
-  label.textContent = label.dataset.base;
-  if (stateName === "warn") label.textContent += " WARN";
-  if (stateName === "alarm") label.textContent += " ALARM";
-  if (stateName === "stale") label.textContent += " STALE";
-  if (stateName === "na") label.textContent += " N/A";
+  let word = label.querySelector(".label-state");
+  if (!word) {
+    word = document.createElement("span");
+    word.className = "label-state";
+    label.appendChild(word);
+  }
+  const next = TILE_WORD[stateName] || "";
+  if (word.textContent !== next) word.textContent = next;
 }
 
 function renderEnv(state) {
@@ -462,7 +466,6 @@ function renderEnv(state) {
   const gasTile = document.getElementById("gas-tile");
   tileState(gasTile, stale ? "stale" : gas !== null && gas > th.gas_high ? "alarm" : gas !== null && gas > th.gas_medium ? "warn" : "normal");
   const heatTile = document.getElementById("heat-tile");
-  text("heat-label", "HEAT INDEX · 60 S AVG");
   tileState(heatTile, stale ? "stale" : heat !== null && heat >= th.hi_high_c ? "alarm" : heat !== null && heat >= th.hi_moderate_c ? "warn" : "normal");
   renderRange("temp-range", temp, RANGES.temp, th);
   renderRange("humid-range", humid, RANGES.humid, th);
@@ -603,7 +606,8 @@ function renderEvents(state) {
     if (eventFilter === "high") return c === "high" || c === "critical";
     return c === eventFilter;
   });
-  text("events-count", alerts.length + (eventFilter === "all" ? "" : " of " + all.length) + " today");
+  const total = (list) => list.reduce((n, a) => n + (a.count || 1), 0);
+  text("events-count", total(alerts) + (eventFilter === "all" ? "" : " of " + total(all)) + " today");
   if (!alerts.length) {
     const tr = document.createElement("tr");
     const td = document.createElement("td");
@@ -622,6 +626,14 @@ function renderEvents(state) {
     badge.className = "event-badge " + eventClass(alert.alert_type);
     badge.textContent = alert.alert_type;
     type.appendChild(badge);
+    if (alert.count > 1) {
+      const count = document.createElement("span");
+      count.className = "ev-count";
+      count.textContent = "\u00d7" + alert.count;
+      type.appendChild(count);
+      const since = String(alert.first || "").match(/\d{2}:\d{2}:\d{2}/);
+      tr.title = "Repeated " + alert.count + " times" + (since ? ", first at " + since[0] : "");
+    }
     const details = document.createElement("td");
     details.className = "ev-details";
     if (alert.snap) details.appendChild(snapImage(alert.id));

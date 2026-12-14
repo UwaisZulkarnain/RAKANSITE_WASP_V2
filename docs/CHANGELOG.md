@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Polished the new layouts: SITE TODAY counts alarms, not the 30 s RISK_HIGH reminders; back-to-back repeat events merge into one entry with a count; the risk strip is rebuilt from the decision log after a restart; tile state words no longer wipe label markup, so Rails and Showcase show a short HEAT INDEX label. Cut browser CPU with an alarm on: Rails with FX from 115% to 52%, Monitor with FX from 51% to 37% (rails no longer blur live video; FX-only redraws capped at 15/s).
+
 - Added Rails and Showcase layouts (`L`), environment state colours AUTO/GREY/SOFT/FULL (`C`) and a read-only insights service: last-hour risk timeline, safe-time board, PPE compliance, shift summary, alarm snapshots and a heat index gauge. Fixed saved grid layouts not restoring after reload.
 
 - Fixed camera FIT to show the whole frame with ambient sides by default, capped worker zoom while keeping the head in view, pinned the guidance strip, and resized Camera Focus panels to fit.

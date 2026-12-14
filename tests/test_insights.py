@@ -1,4 +1,5 @@
 import os
+import sqlite3
 import time
 from datetime import datetime
 
@@ -129,14 +130,49 @@ def test_events_before_start_are_not_snapshotted(tmp_path):
     assert not ins.has_snapshot(old_id)
 
 
-def test_alert_counts_today(tmp_path):
+def insert(db, table, rows):
+    con = sqlite3.connect(db.path)
+    if table == "alerts":
+        con.executemany("INSERT INTO alerts (timestamp, alert_type, details) VALUES (?, ?, 'x')", rows)
+    else:
+        con.executemany("INSERT INTO agent_decisions (timestamp, risk_level) VALUES (?, ?)", rows)
+    con.commit()
+    con.close()
+
+
+def stamp(ts):
+    return datetime.fromtimestamp(ts).strftime("%Y-%m-%d %H:%M:%S")
+
+
+def test_alarm_counts_ignore_30s_repeats(tmp_path):
     ins, _, db, clock = make(tmp_path)
-    for t in ("RISK_HIGH", "RISK_CRITICAL", "RISK_MEDIUM", "RISK_MEDIUM", "RISK_CLEARED"):
+    for t in ("RISK_HIGH", "RISK_HIGH", "RISK_CRITICAL", "RISK_HIGH", "RISK_CLEARED",
+              "RISK_HIGH", "RISK_MEDIUM", "RISK_MEDIUM", "RISK_CLEARED", "REPORT_GENERATED"):
         db.log_alert(t, "x")
     clock.t += 10
     ins.tick()
     s = ins.snapshot()["summary"]
-    assert s["alerts_high"] == 2 and s["alerts_medium"] == 2
+    assert s["alerts_high"] == 2 and s["alerts_medium"] == 1
+
+
+def test_alarm_after_a_long_gap_counts_again(tmp_path):
+    base = noon()
+    db = Database(tmp_path / "wasp.db")
+    insert(db, "alerts", [(stamp(base - 900), "RISK_HIGH"), (stamp(base - 870), "RISK_HIGH"),
+                          (stamp(base - 300), "RISK_HIGH"), (stamp(base - 270), "RISK_HIGH")])
+    ins = Insights(Store(), db, tmp_path / "data", clock=Clock(base))
+    ins.tick()
+    assert ins.snapshot()["summary"]["alerts_high"] == 2
+
+
+def test_timeline_is_rebuilt_from_the_decision_log(tmp_path):
+    base = noon()
+    db = Database(tmp_path / "wasp.db")
+    insert(db, "decisions", [(stamp(base - 1800), "LOW"), (stamp(base - 1740), "LOW"), (stamp(base - 1700), "HIGH"),
+                             (stamp(base - 1670), "HIGH"), (stamp(base - 600), "LOW"), (stamp(base - 4000), "HIGH")])
+    ins = Insights(Store(), db, tmp_path / "data", clock=Clock(base))
+    segs = ins.snapshot()["timeline"]["segments"]
+    assert segs == [[-1800, -1700, 0], [-1700, -1580, 2], [-600, -510, 0]]
 
 
 def test_day_stats_survive_a_restart(tmp_path):

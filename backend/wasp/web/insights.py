@@ -1,8 +1,11 @@
 """Site insights for the Rails and Showcase views.
 
-Reads the live store and the alerts table (never writes to either) and keeps:
-risk timeline for the last hour, time working safe since the last HIGH, PPE
+Reads the live store, the alerts table and the decision log (never writes to any of them)
+and keeps: risk timeline for the last hour, time working safe since the last HIGH, PPE
 compliance for today, a shift summary, and a small snapshot for each risk event.
+
+The engine re-logs RISK_HIGH every 30 s while an alarm stays on, so the summary counts
+alarms (each time risk rises to that level), not log rows.
 """
 import json
 import logging
@@ -20,7 +23,11 @@ LEVEL = {"LOW": 0, "MEDIUM": 1, "HIGH": 2, "CRITICAL": 3}
 ITEMS = ("helmet", "vest", "goggles", "gloves")
 PRIMARY = ("helmet", "vest")
 SNAP_TYPES = ("RISK_MEDIUM", "RISK_HIGH", "RISK_CRITICAL")
+ALARM_TYPES = ("RISK_HIGH", "RISK_CRITICAL")
 WINDOW_S = 3600
+EPISODE_GAP_S = 180
+SEED_HOLD_S = 90
+SEED_ROWS = 600
 KEEP_DAYS = 7
 SNAP_WIDTH = 320
 
@@ -28,6 +35,13 @@ SNAP_WIDTH = 320
 def _midnight(ts):
     d = datetime.fromtimestamp(ts)
     return datetime(d.year, d.month, d.day).timestamp()
+
+
+def _parse(stamp):
+    try:
+        return datetime.strptime(stamp, "%Y-%m-%d %H:%M:%S").timestamp()
+    except (TypeError, ValueError):
+        return None
 
 
 class Insights:
@@ -44,7 +58,7 @@ class Insights:
         self._started = clock()
         self._last_tick = None
         self._last_alert_id = self._max_alert_id()
-        self._alert_counts = {}
+        self._count_id = 0
         self._counts_at = 0.0
         self._saved_at = 0.0
         self._alarm = False
@@ -52,6 +66,7 @@ class Insights:
         self._new_day(self._started)
         self._load_day()
         self._seed_last_alarm()
+        self._seed_timeline()
         self._thread = None
 
     def start(self):
@@ -77,6 +92,8 @@ class Insights:
         self._people = set()
         self._hour_alarm_s = {}
         self._best_safe_s = 0.0
+        self._episodes = {"high": 0, "medium": 0}
+        self._prev_alert = None
 
     def _stats_path(self):
         return self.stats_dir / (self._day + ".json")
@@ -131,10 +148,32 @@ class Insights:
         except Exception:
             rows = []
         if rows:
-            try:
-                self._last_alarm_end = datetime.strptime(rows[0]["timestamp"], "%Y-%m-%d %H:%M:%S").timestamp()
-            except (TypeError, ValueError):
-                self._last_alarm_end = None
+            self._last_alarm_end = _parse(rows[0]["timestamp"])
+
+    def _seed_timeline(self):
+        """Rebuild the last hour from the decision log, so a restart does not blank the strip.
+        A logged level holds until the next row, at most SEED_HOLD_S (longer gaps stay unknown)."""
+        start = self._started - WINDOW_S
+        try:
+            rows = self.db.query(
+                "SELECT timestamp, risk_level FROM agent_decisions ORDER BY id DESC LIMIT ?", (SEED_ROWS,))
+        except Exception:
+            return
+        points = []
+        for row in reversed(rows):
+            ts = _parse(row["timestamp"])
+            if ts is not None and start <= ts < self._started:
+                points.append((ts, LEVEL.get(row["risk_level"], 0)))
+        segs = self._segments
+        for i, (ts, level) in enumerate(points):
+            nxt = points[i + 1][0] if i + 1 < len(points) else self._started
+            end = min(nxt if nxt - ts <= SEED_HOLD_S else ts + SEED_HOLD_S, self._started)
+            if end <= ts:
+                continue
+            if segs and segs[-1][2] == level and ts - segs[-1][1] <= 3:
+                segs[-1][1] = max(segs[-1][1], end)
+            else:
+                segs.append([ts, end, level])
 
     def _refresh_counts(self, now):
         if now - self._counts_at < 5:
@@ -143,10 +182,24 @@ class Insights:
         today = datetime.fromtimestamp(now).strftime("%Y-%m-%d 00:00:00")
         try:
             rows = self.db.query(
-                "SELECT alert_type, COUNT(*) AS n FROM alerts WHERE timestamp >= ? GROUP BY alert_type", (today,))
-            self._alert_counts = {r["alert_type"]: int(r["n"]) for r in rows}
+                "SELECT id, timestamp, alert_type FROM alerts WHERE id > ? AND timestamp >= ? "
+                "AND alert_type LIKE 'RISK_%' ORDER BY id", (self._count_id, today))
         except Exception:
-            pass
+            return
+        for row in rows:
+            self._count_id = int(row["id"])
+            self._count_alert(row["alert_type"], _parse(row["timestamp"]))
+
+    def _count_alert(self, kind, ts):
+        prev_kind, prev_ts = self._prev_alert or (None, None)
+        gap = ts is None or prev_ts is None or ts - prev_ts > EPISODE_GAP_S
+        if kind in ALARM_TYPES:
+            if prev_kind not in ALARM_TYPES or gap:
+                self._episodes["high"] += 1
+        elif kind == "RISK_MEDIUM":
+            if prev_kind != "RISK_MEDIUM" or gap:
+                self._episodes["medium"] += 1
+        self._prev_alert = (kind, ts)
 
     def tick(self):
         now = self.clock()
@@ -294,7 +347,6 @@ class Insights:
             overall = round(100 * self._full_s / self._present_s) if self._present_s >= 5 else None
             missed = max(ITEMS, key=lambda i: self._miss_s[i])
             worst = max(self._hour_alarm_s, key=self._hour_alarm_s.get) if self._hour_alarm_s else None
-            counts = self._alert_counts
             return {
                 "now": datetime.fromtimestamp(now).isoformat(timespec="seconds"),
                 "timeline": {"window_s": WINDOW_S, "segments": segments},
@@ -307,8 +359,8 @@ class Insights:
                 "compliance": {"overall": overall, "items": items, "observed_s": int(self._present_s)},
                 "summary": {
                     "people_seen": len(self._people),
-                    "alerts_high": counts.get("RISK_HIGH", 0) + counts.get("RISK_CRITICAL", 0),
-                    "alerts_medium": counts.get("RISK_MEDIUM", 0),
+                    "alerts_high": self._episodes["high"],
+                    "alerts_medium": self._episodes["medium"],
                     "most_missed": missed if self._miss_s[missed] >= 5 else None,
                     "worst_hour": None if worst is None else f"{worst:02d}:00\u2013{(worst + 1) % 24:02d}:00",
                 },
