@@ -26,6 +26,7 @@ from wasp.decision.engine import DecisionEngine
 from wasp.vision.detector import Detector
 from wasp.reports.daily import daily_report_loop
 from wasp.web.app import AppContext, create_app
+from wasp.web.insights import Insights
 
 
 def main() -> None:
@@ -73,7 +74,9 @@ def main() -> None:
     DecisionEngine(cfg, store, db, tts, notifier, serial, ml=None, llm=None).start()
     threading.Thread(target=daily_report_loop, args=(cfg, store, db, None),
                      daemon=True, name="daily-report").start()
-    ctx = AppContext(cfg, store, db, manager, serial, mode_controller, network=network, beacon=beacon)
+    insights = Insights(store, db, cfg.data_dir).start()
+    ctx = AppContext(cfg, store, db, manager, serial, mode_controller, network=network, beacon=beacon,
+                     insights=insights)
     app = create_app(ctx)
     app.run(host=cfg.host, port=cfg.port, debug=False, threaded=True)
 

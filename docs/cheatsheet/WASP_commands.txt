@@ -14,6 +14,11 @@ S cycles skins; T toggles light/dark.
 URL: ?skin=steel, ?theme=carbon-light, ?camfit=fit, ?fx=off
 FIT: whole frame with soft sides (default); FIT off: zoom on workers (max 20% cut, head kept).
 FX: moving effects.
+L or LAYOUT dropdown: Monitor, Camera Focus, Rails, Showcase. URL: ?view=rails, ?view=showcase
+C cycles environment colours: AUTO, GREY, SOFT, FULL (AUTO = grey on Monitor/Camera, soft on Rails, full on Showcase).
+/api/insights: risk timeline, safe time, PPE compliance, shift summary.
+Alarm snapshots: data\snapshots (kept 7 days). Daily stats: data\insights.
+tools\views_check.py (Rails/Showcase check; needs the user's backend).
 tools\look_fix_check.py (needs the user's backend and someone in view).
 tools\fit_rows.py (measures Camera Focus row splits; needs the backend).
 

@@ -1,5 +1,6 @@
 const WaspLayout = (() => {
   const KEY = "wasp-layout-v1";
+  const PRESET_KEY = "wasp-grid-preset";
   const ROWS = 24;
   const PRESETS = {
     monitor: [
@@ -15,6 +16,7 @@ const WaspLayout = (() => {
   };
   const IDS = PRESETS.monitor.map(w => w.id).sort().join(",");
   let grid=null, editing=false;
+  let current=(()=>{try{const v=localStorage.getItem(PRESET_KEY);return PRESETS[v]?v:"monitor";}catch(_){return "monitor";}})();
   const item=id=>document.querySelector('.grid-stack-item[gs-id="'+id+'"]');
   const isNarrow=()=>window.innerWidth<1100;
   const announce=()=>window.dispatchEvent(new Event("wasp:layout"));
@@ -22,10 +24,14 @@ const WaspLayout = (() => {
     return Array.isArray(layout)&&layout.map(w=>w.id).sort().join(",")===IDS&&
       layout.every(w=>[w.x,w.y,w.w,w.h].every(Number.isInteger)&&w.x+w.w<=12&&w.y+w.h<=ROWS);
   }
-  function readSaved(){ try { const l=JSON.parse(localStorage.getItem(KEY)); return valid(l)?l:null;} catch(_) {return null;} }
-  function persist(){ if(!grid)return; try {localStorage.setItem(KEY,JSON.stringify(grid.save(false).map(({id,x,y,w,h})=>({id,x,y,w,h}))));} catch(_){} }
+  function readSaved(){ return readKey(KEY); }
+  function readKey(key){ try { const l=JSON.parse(localStorage.getItem(key)); return valid(l)?l:null;} catch(_) {return null;} }
+  function setCurrent(name){ current=name; try{localStorage.setItem(PRESET_KEY,name);}catch(_){} }
+  function usePreset(name){ if(!PRESETS[name])return; if(!grid){setCurrent(name);return;} if(name===current)return; try{localStorage.setItem(KEY+":"+current,JSON.stringify(snapshot()));}catch(_){} const layout=readKey(KEY+":"+name)||PRESETS[name]; setCurrent(name); grid.load(layout.map(w=>Object.assign({},w))); persist(); announce(); }
+  function snapshot(){ return grid.getGridItems().map(el=>{const n=el.gridstackNode||{};return{id:n.id||el.getAttribute("gs-id"),x:n.x,y:n.y,w:n.w,h:n.h};}); }
+  function persist(){ if(!grid)return; try {localStorage.setItem(KEY,JSON.stringify(snapshot()));} catch(_){} }
   function fitCells(){ if(!grid)return; const main=document.getElementById("main"),cs=getComputedStyle(main); const avail=main.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom); const cell=Math.max(18,Math.floor(avail/ROWS)); grid.cellHeight(cell); document.documentElement.style.setProperty("--cell-h",cell+"px"); announce();}
-  function applyPreset(name){ const layout=PRESETS[name]; if(!grid||!layout)return; grid.load(layout.map(w=>Object.assign({},w))); persist(); announce();}
+  function applyPreset(name){ const layout=PRESETS[name]; if(!grid||!layout)return; setCurrent(name); grid.load(layout.map(w=>Object.assign({},w))); persist(); announce();}
   function restoreMax(){ document.querySelectorAll(".grid-stack-item.is-max").forEach(el=>{el.classList.remove("is-max");const b=el.querySelector(".panel-max");if(b){b.setAttribute("aria-label","Maximize panel");b.title="Maximize";}});document.body.classList.remove("has-max");announce();}
   function toggleMax(el){ if(!el||editing)return; const was=el.classList.contains("is-max");restoreMax();if(was)return;const r=document.getElementById("main").getBoundingClientRect();document.documentElement.style.setProperty("--max-top",Math.round(r.top+4)+"px");document.documentElement.style.setProperty("--max-bottom",Math.round(window.innerHeight-r.bottom+4)+"px");el.classList.add("is-max");document.body.classList.add("has-max");const b=el.querySelector(".panel-max");if(b){b.setAttribute("aria-label","Restore panel");b.title="Restore";}announce();}
   function setEditing(on){ if(!grid)return; editing=on;restoreMax();grid.setStatic(!on);document.body.classList.toggle("editing",on);document.getElementById("layout-bar").hidden=!on;const btn=document.getElementById("layout-toggle");btn.setAttribute("aria-pressed",String(on));btn.textContent=on?"DONE":"EDIT LAYOUT";if(!on)persist();requestAnimationFrame(fitCells);}
@@ -49,5 +55,5 @@ const WaspLayout = (() => {
     new ResizeObserver(()=>fitCells()).observe(document.getElementById("main"));
     fitCells();
   }
-  return {init,toggleEdit:()=>setEditing(!editing),escape:()=>{if(document.body.classList.contains("has-max"))restoreMax();else if(editing)setEditing(false);},isEditing:()=>editing};
+  return {init,toggleEdit:()=>setEditing(!editing),escape:()=>{if(document.body.classList.contains("has-max"))restoreMax();else if(editing)setEditing(false);},isEditing:()=>editing,usePreset,current:()=>current,refresh:()=>{restoreMax();fitCells();}};
 })();

@@ -16,6 +16,7 @@ const RANGES = {
   heat: { min: 20, max: 55, warn: "hi_moderate_c", alarm: "hi_high_c" },
 };
 const peopleCards = new Map();
+const snapImages = new Map();
 
 const RSSI_BANDS = [[-55, 4, "Excellent"], [-67, 3, "Good"], [-75, 2, "Fair"], [-85, 1, "Weak"]];
 let netScanVisible = false;
@@ -482,6 +483,7 @@ function renderPpe(state) {
     const status = (state.ppe && state.ppe.items && state.ppe.items[item]) || "unknown";
     const row = document.createElement("div");
     row.className = "ppe-row";
+    row.dataset.item = item;
     const name = document.createElement("span");
     name.textContent = labels[item];
     const badge = document.createElement("span");
@@ -621,10 +623,32 @@ function renderEvents(state) {
     badge.textContent = alert.alert_type;
     type.appendChild(badge);
     const details = document.createElement("td");
-    details.textContent = alert.details || "";
+    details.className = "ev-details";
+    if (alert.snap) details.appendChild(snapImage(alert.id));
+    const detailText = document.createElement("span");
+    detailText.className = "ev-text";
+    detailText.textContent = alert.details || "";
+    details.appendChild(detailText);
     details.title = alert.details || "";
     tr.appendChild(time); tr.appendChild(type); tr.appendChild(details); body.appendChild(tr);
   });
+  const keep = new Set(all.map((a) => a.id));
+  snapImages.forEach((img, id) => { if (!keep.has(id)) snapImages.delete(id); });
+}
+
+function snapImage(id) {
+  let img = snapImages.get(id);
+  if (!img) {
+    img = document.createElement("img");
+    img.className = "ev-snap";
+    img.alt = "";
+    img.width = 64;
+    img.height = 48;
+    img.decoding = "async";
+    img.src = "/api/snapshots/" + id + ".jpg";
+    snapImages.set(id, img);
+  }
+  return img;
 }
 
 function initEventFilter() {
@@ -739,6 +763,7 @@ function render(state) {
   renderNetwork(state);
   renderFeed(state);
   syncIdle();
+  document.dispatchEvent(new CustomEvent("wasp:state", { detail: state }));
 }
 
 async function poll() {
@@ -845,7 +870,9 @@ function initShortcuts() {
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
     const key = e.key.toLowerCase();
     if (key === "f") { e.preventDefault(); WaspCam.fullscreen(); }
-    else if (key === "e") { e.preventDefault(); WaspLayout.toggleEdit(); }
+    else if (key === "e") { e.preventDefault(); if (!(window.WASPViews && window.WASPViews.isAlt())) WaspLayout.toggleEdit(); }
+    else if (key === "l") { e.preventDefault(); if (window.WASPViews) window.WASPViews.cycle(); }
+    else if (key === "c") { e.preventDefault(); if (window.WASPViews) window.WASPViews.cycleColour(); }
     else if (key === "t") { e.preventDefault(); window.WASPTheme.toggleMode(); }
     else if (key === "s") { e.preventDefault(); window.WASPTheme.cycleSkin(); }
     else if (key === "escape") WaspLayout.escape();

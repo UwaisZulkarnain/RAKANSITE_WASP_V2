@@ -15,12 +15,14 @@
   <link rel="stylesheet" href="/static/css/layout.css">
   <link rel="stylesheet" href="/static/css/skins.css">
   <link rel="stylesheet" href="/static/css/addons.css">
+  <link rel="stylesheet" href="/static/css/views.css">
   <script src="/static/vendor/gridstack/gridstack-all.js" defer></script>
   <script src="/static/js/camera_view.js" defer></script>
   <script src="/static/js/camera_fx.js" defer></script>
   <script src="/static/js/camera.js" defer></script>
   <script src="/static/js/layout.js" defer></script>
   <script src="/static/js/app.js" defer></script>
+  <script src="/static/js/views.js" defer></script>
 </head>
 <body data-risk="LOW">
 <div class="app">
@@ -35,6 +37,12 @@
       <div id="comm-chip" class="comm-chip"><i></i><span>NO DATA</span></div>
       <div id="cam-chip" class="cam-chip">CAM OFF</div>
       <div id="clock" class="clock">--:--:--</div>
+      <select id="view-select" class="skin-select" aria-label="Layout" title="Layout (L)">
+        <option value="monitor">MONITOR</option>
+        <option value="camera">CAMERA FOCUS</option>
+        <option value="rails">RAILS</option>
+        <option value="showcase">SHOWCASE</option>
+      </select>
       <button id="layout-toggle" class="ghost" type="button" aria-pressed="false" title="Edit layout (E)">EDIT LAYOUT</button>
       <select id="skin-select" class="skin-select" aria-label="Skin" title="Skin (S)">
           <option value="site">SITE</option>
@@ -114,7 +122,7 @@
 </div></div>
       </section></div></div>
       <div class="grid-stack-item" gs-id="environment" gs-min-w="2" gs-min-h="5"><div class="grid-stack-item-content"><section class="panel environment-panel">
-        <div class="panel-header"><span class="panel-title">ENVIRONMENT</span><span class="panel-meta">TRENDS · LAST 4 MIN</span><button class="panel-max" type="button" aria-label="Maximize panel" title="Maximize"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="12" height="12" rx="1"/><path d="M2 5.5h12"/></svg></button></div>
+        <div class="panel-header"><span class="panel-title">ENVIRONMENT</span><span class="panel-meta">TRENDS · LAST 4 MIN</span><button class="tool" id="env-color" type="button" title="State colours (C): auto, grey, soft, full">AUTO</button><button class="panel-max" type="button" aria-label="Maximize panel" title="Maximize"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="12" height="12" rx="1"/><path d="M2 5.5h12"/></svg></button></div>
         <div class="panel-body env-grid">
           <div class="tile" id="temp-tile"><div class="tile-label">TEMP</div><div class="tile-value" id="temp-value">--<span>C</span></div><div class="range" id="temp-range"><i class="range-ptr"></i></div><div class="tile-sub" id="temp-sub">DHT N/A</div><canvas class="spark" id="temp-spark"></canvas></div>
           <div class="tile" id="humid-tile"><div class="tile-label">HUMIDITY</div><div class="tile-value" id="humid-value">--<span>%</span></div><div class="range" id="humid-range"><i class="range-ptr"></i></div><div class="tile-sub" id="humid-sub">RH</div><canvas class="spark" id="humid-spark"></canvas></div>
@@ -134,8 +142,74 @@
         <div class="panel-body events-body"><table><colgroup><col class="c-time"><col class="c-type"><col></colgroup><thead><tr><th>Time</th><th>Type</th><th>Details</th></tr></thead><tbody id="events-body"></tbody></table></div>
       </section></div></div>
     </div>
+    <div id="alt-view" class="alt-view" hidden></div>
   </main>
   <footer class="statusbar" id="statusbar"></footer>
 </div>
+<template id="tpl-rails">
+  <div class="rv">
+    <div class="rv-camera" data-slot="camera"></div>
+    <div class="rv-bottom">
+      <div class="rv-cell" data-slot="decision"></div>
+      <div class="rv-cell" data-slot="environment"></div>
+      <div class="rv-cell" data-slot="ppe"></div>
+      <section class="panel insights-panel">
+        <div class="panel-header"><span class="panel-title">SITE TODAY</span><span class="panel-meta" data-bind="ins-state">--</span></div>
+        <div class="panel-body ins-body">
+          <div class="ins-safe" data-bind-alarm="safe"><span class="ins-label" data-bind="safe-label">WORKING SAFE FOR</span><span class="ins-safe-time" data-bind="safe">--:--:--</span><span class="ins-safe-best" data-bind="safe-best"></span></div>
+          <div class="ins-main">
+            <div class="ins-compliance">
+              <svg class="ring" viewBox="0 0 100 100" role="img" aria-label="PPE compliance today"><circle class="ring-track" cx="50" cy="50" r="42"/><circle class="ring-fill" cx="50" cy="50" r="42" data-bind="ring"/><text x="50" y="58" text-anchor="middle" data-bind="ring-text">--</text></svg>
+              <div class="ins-bars" data-bind="bars"></div>
+            </div>
+            <div class="ins-summary">
+              <div><span class="ins-label">PEOPLE SEEN</span><b data-bind="people">--</b></div>
+              <div><span class="ins-label">ALERTS</span><b data-bind="alerts">--</b></div>
+              <div><span class="ins-label">MOST MISSED</span><b data-bind="missed">--</b></div>
+              <div><span class="ins-label">WORST HOUR</span><b data-bind="worst">--</b></div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <div class="rv-cell" data-slot="links"></div>
+    </div>
+  </div>
+  <aside class="rail rail-left" data-part="people-rail" aria-label="People in view">
+    <div class="rail-head"><span class="rail-title">PEOPLE</span><span class="rail-meta" data-bind="people-count">--</span></div>
+    <div class="rail-body" data-slot="people-list"></div>
+  </aside>
+  <aside class="rail rail-right" data-part="events-rail" aria-label="Live events">
+    <div class="rail-head"><span class="rail-title">EVENTS</span><span class="rail-meta" data-slot="events-count"></span><span class="rail-tools" data-slot="events-tools"></span></div>
+    <div class="rail-body" data-slot="events-body"></div>
+  </aside>
+  <div class="cam-timeline" data-part="timeline"><span class="tl-label">LAST 60 MIN</span><div class="tl-bar" data-bind="timeline" role="img" aria-label="Risk over the last 60 minutes"></div><span class="tl-label">NOW</span></div>
+</template>
+<template id="tpl-showcase">
+  <div class="sv">
+    <section class="sc-ribbon" data-risk="NONE" aria-live="polite">
+      <div class="sc-risk"><span class="sc-word" data-bind="risk">--</span><span class="sc-tier" data-bind="tier"></span></div>
+      <div class="sc-msg"><span class="sc-message" data-bind="message">Waiting for data</span><span class="sc-reasons" data-bind="reasons"></span></div>
+      <div class="sc-parts"><span class="sc-part">ENV <b class="risk-badge" data-bind="env" data-risk="LOW">--</b></span><span class="sc-part">VISION <b class="risk-badge" data-bind="vision" data-risk="LOW">--</b></span><span class="sc-clear" data-bind="clear"></span></div>
+      <div class="sc-safe" data-bind-alarm="safe"><span class="sc-safe-label" data-bind="safe-label">WORKING SAFE FOR</span><span class="sc-safe-time" data-bind="safe">--:--:--</span><span class="sc-safe-best" data-bind="safe-best"></span></div>
+      <div class="sc-clock" data-bind="clock">--:--:--</div>
+    </section>
+    <div class="sv-camera" data-slot="camera"></div>
+    <div class="sv-side">
+      <div class="sv-cell sv-env" data-slot="environment"></div>
+      <div class="sv-cell sv-ppe" data-slot="ppe"></div>
+      <div class="sv-cell sv-events" data-slot="events"></div>
+    </div>
+    <div class="sv-bottom">
+      <section class="panel sv-widget"><div class="panel-header"><span class="panel-title">RISK · LAST 60 MIN</span></div><div class="panel-body sv-tl"><div class="tl-bar" data-bind="timeline" role="img" aria-label="Risk over the last 60 minutes"></div><div class="tl-scale"><span>-60 MIN</span><span>-30</span><span>NOW</span></div></div></section>
+      <section class="panel sv-widget"><div class="panel-header"><span class="panel-title">PPE COMPLIANCE TODAY</span><span class="panel-meta" data-bind="ins-state">--</span></div><div class="panel-body sv-comp"><svg class="ring" viewBox="0 0 100 100" role="img" aria-label="PPE compliance today"><circle class="ring-track" cx="50" cy="50" r="42"/><circle class="ring-fill" cx="50" cy="50" r="42" data-bind="ring"/><text x="50" y="58" text-anchor="middle" data-bind="ring-text">--</text></svg><div class="ins-bars" data-bind="bars"></div></div></section>
+      <section class="panel sv-widget"><div class="panel-header"><span class="panel-title">HEAT INDEX</span></div><div class="panel-body sv-gauge"><svg class="gauge" viewBox="0 0 240 136" role="img" aria-label="Heat index gauge" data-bind="gauge"></svg></div></section>
+      <div class="sv-cell" data-slot="links"></div>
+    </div>
+  </div>
+  <aside class="rail rail-left" data-part="people-rail" aria-label="People in view">
+    <div class="rail-head"><span class="rail-title">PEOPLE</span><span class="rail-meta" data-bind="people-count">--</span></div>
+    <div class="rail-body" data-slot="people-list"></div>
+  </aside>
+</template>
 </body>
 </html>

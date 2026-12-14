@@ -23,6 +23,7 @@ class AppContext:
     mode_controller: object
     network: object = None
     beacon: object = None
+    insights: object = None
 
 
 def create_app(ctx: AppContext) -> Flask:
@@ -68,6 +69,22 @@ def create_app(ctx: AppContext) -> Flask:
     @app.route("/api/state")
     def api_state():
         return jsonify(build_state(ctx))
+
+    @app.route("/api/insights")
+    def api_insights():
+        insights = getattr(ctx, "insights", None)
+        if insights is None:
+            return jsonify({"error": "insights unavailable"}), 503
+        return jsonify(insights.snapshot())
+
+    @app.route("/api/snapshots/<int:alert_id>.jpg")
+    def api_snapshot(alert_id):
+        insights = getattr(ctx, "insights", None)
+        if insights is None or not insights.has_snapshot(alert_id):
+            return jsonify({"error": "not found"}), 404
+        response = send_from_directory(str(insights.snap_dir), f"{alert_id}.jpg", mimetype="image/jpeg")
+        response.headers["Cache-Control"] = "public, max-age=86400, immutable"
+        return response
 
     @app.route("/api/wifi", methods=["GET", "POST"])
     def api_wifi():

@@ -91,6 +91,10 @@ def build_state(ctx):
     } for p in persons]
     cv_public = {**cv, "persons": compact_persons}
     cv_public.pop("bbox", None)
+    alerts = db.recent_alerts(60, today_only=True)
+    insights = getattr(ctx, "insights", None)
+    for alert in alerts:
+        alert["snap"] = bool(insights and insights.has_snapshot(alert.get("id")))
     return {
         "ts": __import__("datetime").datetime.now().isoformat(timespec="seconds"),
         "version": __import__("wasp").__version__,
@@ -103,7 +107,7 @@ def build_state(ctx):
         "last_spoken": store.last_spoken(),
         "ppe": {"supported": sorted(supported), "items": ppe_items},
         "thresholds": asdict(cfg.th),
-        "alerts": db.recent_alerts(60, today_only=True),
+        "alerts": alerts,
         "system": {
             "cuda": bool(__import__("torch").cuda.is_available()),
             "gpu": cv.get("gpu"), "fps": cv.get("fps"), "camera": cv.get("source"),
