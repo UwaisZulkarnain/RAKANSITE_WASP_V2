@@ -112,6 +112,7 @@ def build_state(ctx):
     cv_public = {**cv, "persons": compact_persons}
     cv_public.pop("bbox", None)
     alerts = group_alerts(db.recent_alerts(EVENT_ROWS, today_only=True))
+    advisory = getattr(ctx, "advisory", None)
     insights = getattr(ctx, "insights", None)
     for alert in alerts:
         alert["snap"] = bool(insights and insights.has_snapshot(alert.get("id")))
@@ -128,6 +129,7 @@ def build_state(ctx):
         "ppe": {"supported": sorted(supported), "items": ppe_items},
         "thresholds": asdict(cfg.th),
         "alerts": alerts,
+        "advisory": advisory.current() if advisory is not None else None,
         "system": {
             "cuda": bool(__import__("torch").cuda.is_available()),
             "gpu": cv.get("gpu"), "fps": cv.get("fps"), "camera": cv.get("source"),

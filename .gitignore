@@ -18,3 +18,5 @@ desktop.ini
 
 tests/Dashboard videos/
 tests/photos and snapshots/
+ml/data/
+ml/out/

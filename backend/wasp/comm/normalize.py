@@ -30,5 +30,12 @@ def normalize(data: dict) -> dict:
         "cl_on": data.get("cl_on"),
         "cl_ok": data.get("cl_ok"),
         "cl_age": data.get("cl_age"),
+        "ml": data.get("ml"),
+        "anom": data.get("anom"),
+        "anf": data.get("anf"),
+        "hi5": data.get("hi5"),
+        "g5": data.get("g5"),
+        "sim": data.get("sim"),
+        "simt": data.get("simt"),
         "last_update": datetime.now().strftime("%H:%M:%S"),
     }

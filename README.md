@@ -53,6 +53,10 @@ The default is Bon's YOLO26s PPE model at `computer_vision/wasp_ppe5_yolo26s/ppe
 
 For the faster fallback, set `WASP_MODEL=computer_vision/wasp_ppe5_yolo26n/ppe5_yolo26n.pt`. To use the old v1 YOLOv8n model, set `WASP_MODEL=models/cv_final.pt` and `WASP_CV_IMGSZ=416`.
 
+## Edge ML
+
+The XIAO runs its own models: an anomaly detector that flags readings that don't look like a normal site (even below the alarm lines) and 5 minute forecasts for heat index and gas. The dashboard shows them as advisory chips (ML ANOMALY, HEAT HIGH IN 4 MIN) and draws the forecast on the trend charts. The rules still make every decision, so if the ML ever gets it wrong, the alarms don't change. SITE REPLAY (`R`) plays a simulated 4 hour site day through the real on-board models for demos. Training, data and results are in `ml/README.md`.
+
 ## CV checking
 
 The CV layer uses Bon's YOLO26s PPE model plus a small pose model for body points, tracking and state smoothing. It reports close-up, waist-up and full-body framing and overlay guidance: `PPE MISSING`, `STEP BACK`, `MOVE CLOSER`, or `ALL PPE CLEAR`.

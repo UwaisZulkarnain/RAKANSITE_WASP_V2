@@ -19,6 +19,10 @@ C cycles environment colours: AUTO, GREY, SOFT, FULL (AUTO = grey on Monitor/Cam
 /api/insights: risk timeline, safe time, PPE compliance, shift summary.
 Alarm snapshots: data\snapshots (kept 7 days). Daily stats: data\insights.
 tools\views_check.py (Rails/Showcase check; needs the user's backend).
+R or SITE REPLAY button: the XIAO plays a simulated site day through its edge models (SIM badge in the header).
+Serial: SIM ON / SIM OFF. ML data log: data\ml\sensor_log_YYYY-MM-DD.csv
+Retrain: .venv\Scripts\python.exe ml\train.py --plots (needs scikit-learn), then reflash.
+tools\ml_check.py (edge ML live check; needs the backend and the XIAO).
 tools\look_fix_check.py (needs the user's backend and someone in view).
 tools\fit_rows.py (measures Camera Focus row splits; needs the backend).
 

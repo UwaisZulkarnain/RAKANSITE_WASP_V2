@@ -24,6 +24,7 @@ class AppContext:
     network: object = None
     beacon: object = None
     insights: object = None
+    advisory: object = None
 
 
 def create_app(ctx: AppContext) -> Flask:
@@ -160,7 +161,9 @@ def create_app(ctx: AppContext) -> Flask:
         payload = request.get_json(silent=True)
         rows = payload if isinstance(payload, list) else [payload] if isinstance(payload, dict) else []
         accepted = sum(1 for row in rows if ctx.manager.submit("lan", row))
-        return jsonify({"accepted": accepted, **ctx.mode_controller.lan_response()})
+        advisory = getattr(ctx, "advisory", None)
+        sim = 1 if advisory is not None and advisory.sim_requested else 0
+        return jsonify({"accepted": accepted, **ctx.mode_controller.lan_response(), "sim": sim})
 
     @app.route("/api/comm")
     def api_comm():
@@ -183,6 +186,18 @@ def create_app(ctx: AppContext) -> Flask:
         except ValueError as exc:
             return jsonify({"error": str(exc)}), 400
         return jsonify(result)
+
+    @app.route("/api/sim", methods=["GET", "POST"])
+    def api_sim():
+        advisory = getattr(ctx, "advisory", None)
+        if advisory is None:
+            return jsonify({"error": "advisory unavailable"}), 503
+        if request.method == "POST":
+            if request.remote_addr not in ("127.0.0.1", "::1"):
+                return jsonify({"error": "local only"}), 403
+            payload = request.get_json(silent=True) or {}
+            advisory.set_sim(bool(payload.get("on")))
+        return jsonify({"requested": advisory.sim_requested, "actual": bool(store.sensor().get("sim"))})
 
     @app.route("/api/node/command", methods=["POST"])
     def node_command():

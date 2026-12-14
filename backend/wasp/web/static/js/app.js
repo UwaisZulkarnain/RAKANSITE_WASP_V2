@@ -298,7 +298,7 @@ function pushHistory(state) {
   });
 }
 
-function drawSpark(canvas, values, lines) {
+function drawSpark(canvas, values, lines, forecast) {
   if (!canvas) return;
   const rect = canvas.getBoundingClientRect();
   if (rect.width < 2 || rect.height < 2) return;
@@ -310,6 +310,9 @@ function drawSpark(canvas, values, lines) {
   ctx.clearRect(0, 0, rect.width, rect.height);
   const nums = values.filter((v) => typeof v === "number");
   if (nums.length < 2) return;
+  const fv = forecast && typeof forecast.v === "number" ? forecast.v : null;
+  if (fv !== null) nums.push(fv);
+  const span = fv !== null ? rect.width * 0.84 : rect.width;
   let min = Math.min(...nums), max = Math.max(...nums);
   const pad = (max - min) * 0.15 || 1;
   min -= pad; max += pad;
@@ -335,13 +338,22 @@ function drawSpark(canvas, values, lines) {
   let started = false, lx = 0, ly = 0;
   values.forEach((v, i) => {
     if (typeof v !== "number") { started = false; return; }
-    const x = rect.width * i / Math.max(values.length - 1, 1), y = yOf(v);
+    const x = span * i / Math.max(values.length - 1, 1), y = yOf(v);
     if (started) ctx.lineTo(x, y); else { ctx.moveTo(x, y); started = true; }
     lx = x; ly = y;
   });
   ctx.stroke();
   ctx.fillStyle = onFill ? ink : css.getPropertyValue("--text").trim();
   ctx.beginPath(); ctx.arc(lx, ly, 2.2, 0, Math.PI * 2); ctx.fill();
+  if (fv !== null && started) {
+    const fx = rect.width - 3, fy = yOf(fv);
+    ctx.save();
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(fx, fy); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.beginPath(); ctx.arc(fx, fy, 2.6, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
 }
 
 function renderRange(id, value, cfg, th) {
@@ -473,8 +485,9 @@ function renderEnv(state) {
   renderRange("heat-range", heat, RANGES.heat, th);
   drawSpark(document.getElementById("temp-spark"), history.temperature);
   drawSpark(document.getElementById("humid-spark"), history.humidity, [{ v: th.humid_advice, color: "--warn" }]);
-  drawSpark(document.getElementById("gas-spark"), history.gas_raw, [{ v: th.gas_medium, color: "--warn" }, { v: th.gas_high, color: "--alarm" }]);
-  drawSpark(document.getElementById("heat-spark"), history.heat, [{ v: th.hi_moderate_c, color: "--warn" }, { v: th.hi_high_c, color: "--alarm" }]);
+  const adv = state.advisory && state.advisory.ready ? state.advisory : null;
+  drawSpark(document.getElementById("gas-spark"), history.gas_raw, [{ v: th.gas_medium, color: "--warn" }, { v: th.gas_high, color: "--alarm" }], adv ? { v: adv.gas.in5 } : null);
+  drawSpark(document.getElementById("heat-spark"), history.heat, [{ v: th.hi_moderate_c, color: "--warn" }, { v: th.hi_high_c, color: "--alarm" }], adv ? { v: adv.heat.in5 } : null);
 }
 
 function renderPpe(state) {
@@ -590,6 +603,7 @@ function renderPeople(state) {
 
 function eventClass(type) {
   const t = String(type || "");
+  if (t.indexOf("ML_") === 0) return "advisory";
   if (t.indexOf("CRITICAL") >= 0) return "critical";
   if (t.indexOf("HIGH") >= 0) return "high";
   if (t.indexOf("MEDIUM") >= 0) return "medium";
@@ -774,6 +788,7 @@ function render(state) {
   renderLinks(state);
   renderNetwork(state);
   renderFeed(state);
+  renderAdvisory(state);
   syncIdle();
   document.dispatchEvent(new CustomEvent("wasp:state", { detail: state }));
 }
@@ -875,6 +890,62 @@ function initModeControls() {
   });
 }
 
+function advisoryChips(state) {
+  const a = state.advisory;
+  const sensor = state.sensor || {};
+  if (!a || !a.ready) {
+    return sensor.ml === 0 ? [["idle", "EDGE ML WARMING UP", "The XIAO needs about 5 min of readings (2 min sensor warm-up + 5 min history) before its models run"]] : [];
+  }
+  const chips = [];
+  if (a.anomaly.active) chips.push(["anomaly", "ML ANOMALY", "Readings don't match a normal site pattern. Check the area. Advisory only: the rules raise the real alarm."]);
+  [["heat", "HEAT"], ["gas", "GAS"]].forEach(([key, name]) => {
+    const w = a[key].warn;
+    if (w) chips.push([w.level === "MEDIUM" ? "medium" : "high", name + " " + w.level + " IN " + Math.max(1, Math.round(w.eta_min)) + " MIN",
+      "Edge ML forecast from the XIAO (estimate). Advisory only: the rules raise the real alarm."]);
+  });
+  if (!chips.length) chips.push(["ok", "EDGE ML NORMAL", "No unusual pattern and no limit predicted in the next 10 min"]);
+  return chips;
+}
+
+function renderAdvisory(state) {
+  const a = state.advisory || {};
+  const simChip = document.getElementById("sim-chip");
+  if (simChip) simChip.hidden = !a.sim;
+  text("sim-clock", a.sim_time || "--:--");
+  const btn = document.getElementById("sim-toggle");
+  if (btn) {
+    btn.setAttribute("aria-pressed", String(!!a.sim_requested));
+    btn.textContent = a.sim_requested ? (a.sim ? "STOP REPLAY" : "STARTING...") : "SITE REPLAY";
+  }
+  const chips = advisoryChips(state);
+  const sig = JSON.stringify(chips);
+  document.querySelectorAll("[data-advisory]").forEach((box) => {
+    if (box.dataset.sig === sig) return;
+    box.dataset.sig = sig;
+    clearChildren(box);
+    chips.forEach(([kind, label, title]) => {
+      const chip = document.createElement("span");
+      chip.className = "adv-chip";
+      chip.dataset.kind = kind;
+      chip.textContent = label;
+      chip.title = title;
+      box.appendChild(chip);
+    });
+  });
+}
+
+async function toggleSim() {
+  const on = !(latestState && latestState.advisory && latestState.advisory.sim_requested);
+  try {
+    await fetch("/api/sim", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on }) });
+  } catch (_) {}
+}
+
+function initSim() {
+  const btn = document.getElementById("sim-toggle");
+  if (btn) btn.addEventListener("click", () => { toggleSim(); btn.blur(); });
+}
+
 function initShortcuts() {
   document.addEventListener("keydown", (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
@@ -887,6 +958,7 @@ function initShortcuts() {
     else if (key === "c") { e.preventDefault(); if (window.WASPViews) window.WASPViews.cycleColour(); }
     else if (key === "t") { e.preventDefault(); window.WASPTheme.toggleMode(); }
     else if (key === "s") { e.preventDefault(); window.WASPTheme.cycleSkin(); }
+    else if (key === "r") { e.preventDefault(); toggleSim(); }
     else if (key === "escape") WaspLayout.escape();
   });
 }
@@ -896,6 +968,7 @@ WaspCam.init();
 initReport();
 initClock();
 initModeControls();
+initSim();
 initNetwork();
 initEventFilter();
 initShortcuts();

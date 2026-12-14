@@ -27,6 +27,8 @@ from wasp.vision.detector import Detector
 from wasp.reports.daily import daily_report_loop
 from wasp.web.app import AppContext, create_app
 from wasp.web.insights import Insights
+from wasp.decision.advisory import Advisory
+from wasp.ml_log import MlLogger
 
 
 def main() -> None:
@@ -75,8 +77,10 @@ def main() -> None:
     threading.Thread(target=daily_report_loop, args=(cfg, store, db, None),
                      daemon=True, name="daily-report").start()
     insights = Insights(store, db, cfg.data_dir).start()
+    advisory = Advisory(store, db, cfg.th, serial).start()
+    MlLogger(store, cfg.data_dir).start()
     ctx = AppContext(cfg, store, db, manager, serial, mode_controller, network=network, beacon=beacon,
-                     insights=insights)
+                     insights=insights, advisory=advisory)
     app = create_app(ctx)
     app.run(host=cfg.host, port=cfg.port, debug=False, threaded=True)
 

@@ -17,6 +17,7 @@
 #include <strings.h>
 
 #include "portal_logo.h"
+#include "wasp_ml.h"
 #if __has_include("secrets.h")
 #include "secrets.h"
 #else
@@ -84,6 +85,13 @@ struct Sample {
   unsigned long age_ms;
   bool cloud_sent;
   bool lan_sent;
+  bool sim;
+  bool ml_ready;
+  bool ml_flag;
+  float ml_score;
+  float ml_hi5;
+  float ml_gas5;
+  int sim_t;
 };
 
 DHT dht11(DHT_PIN, DHT11);
@@ -155,6 +163,20 @@ int gasLevel = 0;
 int gasMillivolts = 0;
 float lastTemperature = 0.0f;
 float lastHumidity = 0.0f;
+constexpr int ML_SAMPLES_PER_STEP = 5;
+constexpr int SIM_STEPS_PER_SAMPLE = 6;
+constexpr unsigned long ML_WARMUP_MS = 120000;
+WaspMl waspMl;
+WaspRng waspRng = {0x5EED1234u};
+volatile bool simRequested = false;
+bool simActive = false;
+int simStep = 0;
+float mlSumT = 0.0f;
+float mlSumH = 0.0f;
+float mlSumG = 0.0f;
+int mlSamples = 0;
+float mlLastT = NAN;
+float mlLastH = NAN;
 // ===================== network manager (comm-2) =====================
 constexpr int NET_MAX = 8;
 constexpr int NET_ADDED_MAX = 5;
@@ -1354,6 +1376,23 @@ void pollCloudModeRow() {
   if (!applied) ++modeRowFail;
 }
 
+// Edge ML fields, LAN and serial only (the Supabase table is unchanged and never gets replay data).
+String mlFields(const Sample& s) {
+  char out[120];
+  if (s.ml_ready) {
+    snprintf(out, sizeof(out), ",\"ml\":1,\"anom\":%.1f,\"anf\":%d,\"hi5\":%.1f,\"g5\":%ld,\"sim\":%d",
+             fminf(s.ml_score, 99999.0f), s.ml_flag ? 1 : 0, s.ml_hi5, lroundf(s.ml_gas5), s.sim ? 1 : 0);
+  } else {
+    snprintf(out, sizeof(out), ",\"ml\":0,\"sim\":%d", s.sim ? 1 : 0);
+  }
+  String json(out);
+  if (s.sim) {
+    json += ",\"simt\":";
+    json += String(s.sim_t);
+  }
+  return json;
+}
+
 String batchJson(Sample* batch, size_t count, bool includeModeMetadata = false) {
   String out = "[";
   for (size_t i = 0; i < count; ++i) {
@@ -1379,6 +1418,7 @@ String batchJson(Sample* batch, size_t count, bool includeModeMetadata = false) 
       rowJson.remove(rowJson.length() - 1);
       rowJson += ",";
       rowJson += modeMetadataFields();
+      rowJson += mlFields(batch[i]);
       rowJson += "}";
     }
     out += rowJson;
@@ -1438,7 +1478,7 @@ void collectBatch(Sample* batch, size_t& count) {
   if (xSemaphoreTake(ringMutex, portMAX_DELAY) == pdTRUE) {
     for (size_t i = 0; i < ringCount && count < 10; ++i) {
       Sample& s = ring[(ringHead + i) % RING_CAPACITY];
-      if (!s.cloud_sent && (pathMode == MODE_CLOUD || static_cast<long>(s.age_ms - cloudCopySinceMs) >= 0)) batch[count++] = s;
+      if (!s.cloud_sent && !s.sim && (pathMode == MODE_CLOUD || static_cast<long>(s.age_ms - cloudCopySinceMs) >= 0)) batch[count++] = s;
     }
     xSemaphoreGive(ringMutex);
   }
@@ -1465,7 +1505,7 @@ void collectCloudBatch(Sample* batch, size_t& count) {
   if (xSemaphoreTake(ringMutex, portMAX_DELAY) == pdTRUE) {
     for (size_t i = 0; i < ringCount && count < 10; ++i) {
       Sample& s = ring[(ringHead + i) % RING_CAPACITY];
-      if (!s.cloud_sent) batch[count++] = s;
+      if (!s.cloud_sent && !s.sim) batch[count++] = s;
     }
     xSemaphoreGive(ringMutex);
   }
@@ -1690,6 +1730,9 @@ void handleCommand(const char* command) {
       netPortalRequest = open ? 1 : -1;
       netAck("setup", "", true, open ? "opening" : "closing");
     }
+  } else if (strcmp(normalized, "SIM ON") == 0 || strcmp(normalized, "SIM OFF") == 0) {
+    simRequested = strcmp(normalized, "SIM ON") == 0;
+    Serial.println(simRequested ? "{\"sim\":\"on\"}" : "{\"sim\":\"off\"}");
   } else if (strcmp(normalized, "LEDTEST") == 0) {
     ledTestStartMs = millis();
     ledTestEndMs = ledTestStartMs + 10000;
@@ -1855,6 +1898,8 @@ void uploaderTask(void*) {
               consecutiveLanFail = 0;
               lanDown = false;
               applyModeResponse(body, SRC_LAN);
+              const char* simValue = jsonFieldValue(body.c_str(), "sim");
+              if (simValue) simRequested = *simValue == '1' || *simValue == 't';
             } else {
               recordLanResult(-1, lanStartedAt);
               snprintf(lanErr, sizeof(lanErr), "begin failed");
@@ -1908,31 +1953,81 @@ void uploaderTask(void*) {
   }
 }
 
+void mlStartSim(bool on) {
+  simActive = on;
+  simStep = 0;
+  waspRng.s = 0x5EED1234u;
+  waspMlReset(waspMl);
+  mlSumT = mlSumH = mlSumG = 0.0f;
+  mlSamples = 0;
+}
+
+// Feeds the edge models every 10 s. In site replay the sensor values are swapped for the simulated site (30x speed).
+void mlStep(float& temp, float& hum, bool& dhtValid, int& gas, int& gasMv) {
+  if (simRequested != simActive) mlStartSim(simRequested);
+  if (simActive) {
+    for (int i = 0; i < SIM_STEPS_PER_SAMPLE; ++i) {
+      if (simStep >= WASP_REPLAY_STEPS) mlStartSim(true);
+      waspReplayPoint(simStep++, waspRng, temp, hum, gas);
+      waspMlPush(waspMl, temp, hum, static_cast<float>(gas));
+    }
+    dhtValid = true;
+    gasMv = gas * 3100 / 4095;
+    return;
+  }
+  if (millis() < ML_WARMUP_MS) return;
+  if (dhtValid) {
+    mlLastT = temp;
+    mlLastH = hum;
+  }
+  if (isnan(mlLastT)) return;
+  mlSumT += mlLastT;
+  mlSumH += mlLastH;
+  mlSumG += gas;
+  if (++mlSamples >= ML_SAMPLES_PER_STEP) {
+    waspMlPush(waspMl, mlSumT / mlSamples, mlSumH / mlSamples, mlSumG / mlSamples);
+    mlSumT = mlSumH = mlSumG = 0.0f;
+    mlSamples = 0;
+  }
+}
+
 void printSample() {
   readDht();
-  const bool keepGoodReading = dhtOk || (hasGoodDhtReading && millis()-lastGoodDhtAt < DHT_KEEP_GOOD_MS);
+  bool keepGoodReading = dhtOk || (hasGoodDhtReading && millis()-lastGoodDhtAt < DHT_KEEP_GOOD_MS);
   if (dhtOk) hasGoodDhtReading = true;
   if (!keepGoodReading) hasGoodDhtReading = false;
   gasLevel = static_cast<int>(gasSum / ADC_SAMPLE_COUNT);
   gasMillivolts = static_cast<int>(gasMvSum / ADC_SAMPLE_COUNT);
   const int motion = digitalRead(PIR_PIN);
   const int alert = alertActive ? 1 : 0;
+  float temperature = lastTemperature;
+  float humidity = lastHumidity;
+  int gas = gasLevel;
+  int gasMv = gasMillivolts;
+  mlStep(temperature, humidity, keepGoodReading, gas, gasMv);
 
   ++seq;
   Sample sample;
   sample.boot_id = bootId;
   sample.seq = seq;
-  sample.temperature = lastTemperature;
-  sample.humidity = lastHumidity;
+  sample.temperature = temperature;
+  sample.humidity = humidity;
   sample.dht_ok = keepGoodReading;
-  sample.gas_raw = gasLevel;
-  sample.gas_mv = gasMillivolts;
+  sample.gas_raw = gas;
+  sample.gas_mv = gasMv;
   sample.motion = motion;
   sample.alert = alert;
   sample.uptime_s = millis()/1000;
   sample.age_ms = millis();
   sample.cloud_sent = false;
   sample.lan_sent = false;
+  sample.sim = simActive;
+  sample.ml_ready = waspMl.ready;
+  sample.ml_flag = waspMl.flag;
+  sample.ml_score = waspMl.score;
+  sample.ml_hi5 = waspMl.hi5;
+  sample.ml_gas5 = waspMl.gas5;
+  sample.sim_t = WASP_REPLAY_START_S + simStep * 10;
 
   char out[320];
   if (keepGoodReading) {
@@ -1941,8 +2036,8 @@ void printSample() {
       "\"alert_status\":%d,\"ir\":0,\"sound\":0,\"air_quality\":%d,\"gas_mv\":%d,"
       "\"dht_ok\":%s,\"dht_type\":\"%s\",\"mq_warm\":%s,"
       "\"uptime_s\":%d,\"boot_id\":%lld,\"seq\":%lu,\"tier\":%d,\"rssi\":%d,\"buf\":%u}",
-      lastTemperature, lastHumidity, motion, gasLevel, alert, gasLevel, gasMillivolts,
-      dhtOk ? "true" : "false", dhtType, millis() >= 120000UL ? "true" : "false",
+      temperature, humidity, motion, gas, alert, gas, gasMv,
+      simActive || dhtOk ? "true" : "false", dhtType, millis() >= 120000UL ? "true" : "false",
       sample.uptime_s, (long long)bootId, seq, tier, WiFi.RSSI(), (unsigned)ringCount);
   } else {
     snprintf(out, sizeof(out),
@@ -1950,7 +2045,7 @@ void printSample() {
       "\"alert_status\":%d,\"ir\":0,\"sound\":0,\"air_quality\":%d,\"gas_mv\":%d,"
       "\"dht_ok\":false,\"dht_type\":\"%s\",\"mq_warm\":%s,"
       "\"uptime_s\":%d,\"boot_id\":%lld,\"seq\":%lu,\"tier\":%d,\"rssi\":%d,\"buf\":%u}",
-      motion, gasLevel, alert, gasLevel, gasMillivolts, dhtType,
+      motion, gas, alert, gas, gasMv, dhtType,
       millis() >= 120000UL ? "true" : "false", sample.uptime_s,
       (long long)bootId, seq, tier, WiFi.RSSI(), (unsigned)ringCount);
   }
@@ -1958,6 +2053,7 @@ void printSample() {
   json.remove(json.length() - 1);
   json += ",";
   json += modeMetadataFields();
+  json += mlFields(sample);
   json += "}";
   Serial.println(json);
   ++samples;
