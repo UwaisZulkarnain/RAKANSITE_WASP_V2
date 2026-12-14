@@ -29,3 +29,21 @@ LIVE CHECKS
 .\.venv\Scripts\python.exe tools\sim_cv_check.py
 .\.venv\Scripts\python.exe tools\secret_scan.py
 powershell.exe -ExecutionPolicy Bypass -File tools\capture_screenshots.ps1 -DarkOnly
+
+
+WIFI / NETWORK
+AUTO: LAN first, USB serial backup; cloud only when the Cloud copy box is ticked.
+WIFI
+WIFIADD <ssid>|<pass>
+WIFIDEL <ssid>
+ROAM ON
+ROAM OFF
+SETUP
+SETUP OFF
+SCAN
+
+WIFI CHECKS (backend running for --auto; other modes require manual hotspot/phone steps)
+.\.venv\Scripts\python.exe tools\wifi_check.py --auto
+.\.venv\Scripts\python.exe tools\wifi_check.py --hotspot-off
+.\.venv\Scripts\python.exe tools\wifi_check.py --follow
+.\.venv\Scripts\python.exe tools\wifi_check.py --portal

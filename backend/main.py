@@ -18,6 +18,8 @@ from wasp.comm.normalize import normalize
 from wasp.comm.source_manager import SensorSourceManager
 from wasp.comm.mode_controller import ModeController
 from wasp.comm.serial_reader import SerialReader
+from wasp.comm.network import NetworkState, start_status_poller
+from wasp.comm.beacon import Beacon
 from wasp.actions.tts import TTS
 from wasp.actions.notify import Notifier
 from wasp.decision.engine import DecisionEngine
@@ -49,11 +51,18 @@ def main() -> None:
     manager = SensorSourceManager(
         lambda data: store.update_sensor(normalize(data)), cfg.base_dir, device_id=cfg.device_id
     )
-    serial = SerialReader(cfg, manager)
+    network = NetworkState()
+    serial = SerialReader(cfg, manager, network)
     mode_controller = ModeController(
         cfg.device_id, manager, serial, cloud_sync_enabled=True, start_worker=True
     )
     serial.start()
+    start_status_poller(serial)
+    beacon = None
+    if cfg.beacon_enabled:
+        beacon = Beacon(cfg.port, cfg.device_id, cfg.beacon_port)
+        beacon.start()
+        log.info("[comm] laptop beacon on udp %s", cfg.beacon_port)
     if cfg.cloud_enabled:
         threading.Thread(target=manager.poll_cloud, daemon=True, name="cloud").start()
     else:
@@ -64,7 +73,7 @@ def main() -> None:
     DecisionEngine(cfg, store, db, tts, notifier, serial, ml=None, llm=None).start()
     threading.Thread(target=daily_report_loop, args=(cfg, store, db, None),
                      daemon=True, name="daily-report").start()
-    ctx = AppContext(cfg, store, db, manager, serial, mode_controller)
+    ctx = AppContext(cfg, store, db, manager, serial, mode_controller, network=network, beacon=beacon)
     app = create_app(ctx)
     app.run(host=cfg.host, port=cfg.port, debug=False, threaded=True)
 

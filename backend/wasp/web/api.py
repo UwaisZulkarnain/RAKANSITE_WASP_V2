@@ -45,6 +45,18 @@ def legacy_cv(cv):
     }
 
 
+def network_snapshot(ctx):
+    network = getattr(ctx, "network", None)
+    if network is None:
+        return None
+    comm = ctx.manager.status()
+    serial_alive = bool(((comm.get("sources") or {}).get("serial") or {}).get("alive"))
+    snap = network.snapshot(ctx.store.sensor(), serial_alive)
+    beacon = getattr(ctx, "beacon", None)
+    snap["beacon"] = beacon.status() if beacon else {"enabled": False}
+    return snap
+
+
 def build_state(ctx):
     cfg, store, db, manager = ctx.cfg, ctx.store, ctx.db, ctx.manager
     sensor = store.sensor()
@@ -84,6 +96,7 @@ def build_state(ctx):
         "version": __import__("wasp").__version__,
         "sensor": sensor,
         "comm": comm,
+        "network": network_snapshot(ctx),
         "mode": ctx.mode_controller.status(sensor, comm),
         "cv": cv_public,
         "decision": decision,

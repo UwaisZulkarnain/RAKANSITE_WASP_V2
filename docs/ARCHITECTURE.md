@@ -31,7 +31,9 @@ XIAO sensor node -> LAN / serial / cloud -> source manager -> Store -> 2 Hz deci
 
 | Mode | LAN | Cloud | Serial | Cloud copy |
 |---|---|---|---|---|
-| AUTO | Primary | Fallback/mirror | Backup | Optional |
-| LAN | Primary only | Off | Backup | Optional while LAN is healthy |
+| AUTO | Primary | Only when Cloud copy is ticked | USB serial backup | Optional |
+| LAN | Primary only | Only when Cloud copy is ticked | USB serial backup | Optional |
 | CLOUD | Off | Primary | Backup | Always on |
 | SERIAL | Off | Off | Primary | Off |
+
+AUTO: LAN first, USB serial backup; cloud only when the Cloud copy box is ticked.

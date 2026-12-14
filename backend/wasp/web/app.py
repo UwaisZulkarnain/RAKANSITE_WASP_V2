@@ -7,7 +7,8 @@ from datetime import datetime
 from flask import Flask, Response, jsonify, render_template, request, send_from_directory
 from flask_cors import CORS
 
-from wasp.web.api import build_state, legacy_cv, legacy_sensor
+from wasp.web.api import build_state, legacy_cv, legacy_sensor, network_snapshot
+from wasp.comm.network import build_command
 from wasp.reports.ondemand import generate as generate_report
 from wasp.web.live import LiveFeed
 
@@ -20,6 +21,8 @@ class AppContext:
     manager: object
     serial: object
     mode_controller: object
+    network: object = None
+    beacon: object = None
 
 
 def create_app(ctx: AppContext) -> Flask:
@@ -65,6 +68,26 @@ def create_app(ctx: AppContext) -> Flask:
     @app.route("/api/state")
     def api_state():
         return jsonify(build_state(ctx))
+
+    @app.route("/api/wifi", methods=["GET", "POST"])
+    def api_wifi():
+        if getattr(ctx, "network", None) is None:
+            return jsonify({"error": "network state unavailable"}), 503
+        if request.method == "GET":
+            return jsonify(network_snapshot(ctx))
+        if request.remote_addr not in ("127.0.0.1", "::1"):
+            return jsonify({"error": "local only"}), 403
+        payload = request.get_json(silent=True)
+        if not isinstance(payload, dict):
+            return jsonify({"error": "JSON object required"}), 400
+        action = str(payload.get("action", ""))
+        line, error = build_command(action, payload)
+        if error:
+            return jsonify({"error": error}), 400
+        sent = ctx.serial.send_raw(line)
+        if sent and action in ("add", "delete", "roam"):
+            ctx.serial.send_raw("WIFI")
+        return jsonify({"sent": sent, "action": action, "error": None if sent else "XIAO not connected over USB"})
 
     @app.route("/api/sensors")
     def api_sensors():

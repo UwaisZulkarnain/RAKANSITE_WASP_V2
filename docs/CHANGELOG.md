@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added multi-hotspot WiFi, laptop auto-find, phone setup page, conservative auto-switching and dashboard network controls; cloud uploads now occur only when Cloud copy is ticked or CLOUD mode is selected.
+
 - Added a resizable high-performance dashboard with browser-drawn PPE overlays, range bars, people crops, event filters and a frozen classic view.
 
 - Refined CV checks with pose-based body points, tracking, state smoothing, framing fixes and on-screen guidance. Added MJPG capture handling and private clip evaluation tools.

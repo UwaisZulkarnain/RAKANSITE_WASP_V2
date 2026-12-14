@@ -16,6 +16,253 @@ const RANGES = {
   heat: { min: 20, max: 55, warn: "hi_moderate_c", alarm: "hi_high_c" },
 };
 const peopleCards = new Map();
+
+const RSSI_BANDS = [[-55, 4, "Excellent"], [-67, 3, "Good"], [-75, 2, "Fair"], [-85, 1, "Weak"]];
+let netScanVisible = false;
+let netScanRequestedAt = 0;
+let netScanKey = "";
+let netSavedKey = "";
+let netNoteText = "";
+let netNoteTone = "";
+let netNoteUntil = 0;
+let netConfirm = { key: "", until: 0 };
+
+function rssiInfo(rssi) {
+  if (typeof rssi !== "number" || rssi === 0 || rssi < -120) return { bars: 0, word: "--", weak: false };
+  for (const [min, bars, word] of RSSI_BANDS) if (rssi >= min) return { bars, word, weak: bars <= 1 };
+  return { bars: 0, word: "Very weak", weak: true };
+}
+
+function setNetNote(message, tone, ms) {
+  netNoteText = message;
+  netNoteTone = tone || "";
+  netNoteUntil = Date.now() + (ms || 6000);
+  const el = document.getElementById("net-note");
+  el.textContent = message;
+  el.dataset.tone = netNoteTone;
+}
+
+function confirmTwice(key, message) {
+  const now = Date.now();
+  if (netConfirm.key === key && now < netConfirm.until) {
+    netConfirm = { key: "", until: 0 };
+    return true;
+  }
+  netConfirm = { key, until: now + 5000 };
+  setNetNote(message, "warn", 5000);
+  return false;
+}
+
+async function wifiAction(body, pendingText) {
+  const net = latestState && latestState.network;
+  if (!net || !net.serial) {
+    setNetNote("Needs the XIAO connected over USB", "warn");
+    return false;
+  }
+  setNetNote(pendingText, "", 2500);
+  try {
+    const response = await fetch("/api/wifi", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const data = await response.json();
+    if (!response.ok || !data.sent) {
+      setNetNote(data.error || "Not sent", "warn");
+      return false;
+    }
+    return true;
+  } catch (_) {
+    setNetNote("Backend unreachable", "warn");
+    return false;
+  }
+}
+
+function ackText(ack) {
+  const reasons = { "built-in": "already built into the firmware (edit secrets.h)", "list full": "saved list is full (5 added max)", "password length": "password must be 8 to 63 characters" };
+  if (!ack.ok) return "Not done: " + (reasons[ack.reason] || ack.reason || "unknown");
+  if (ack.wifi_ack === "add") return (ack.reason === "updated" ? "Updated " : "Saved ") + ack.ssid;
+  if (ack.wifi_ack === "delete") return "Removed " + ack.ssid;
+  if (ack.wifi_ack === "roam") return "Auto-switch " + ack.reason;
+  if (ack.wifi_ack === "setup") return "Setup page " + ack.reason;
+  if (ack.wifi_ack === "scan") return "Scanning...";
+  return "";
+}
+
+function eventText(ev) {
+  const names = { connected: "Connected to ", disconnected: "Lost ", roam_ok: "Switched to ", roam_none: "Stayed: no better hotspot", roam_start: "Checking other hotspots", portal_open: "Setup page open: ", portal_close: "Setup page closed", beacon: "Laptop found at " };
+  const base = names[ev.wifi_event];
+  if (!base) return "";
+  if (ev.wifi_event === "portal_open") return base + (ev.ap || "");
+  if (ev.wifi_event === "beacon") return base + (ev.why || "");
+  if (ev.wifi_event === "roam_none" || ev.wifi_event === "roam_start" || ev.wifi_event === "portal_close") return base;
+  return base + (ev.ssid || "");
+}
+
+function renderNetNote(net) {
+  const el = document.getElementById("net-note");
+  if (Date.now() < netNoteUntil) return;
+  let message = "";
+  let tone = "";
+  if (net.ack && typeof net.ack_age_s === "number" && net.ack_age_s < 20) {
+    message = ackText(net.ack);
+    tone = net.ack.ok ? "ok" : "warn";
+  } else if (net.event && typeof net.event_age_s === "number" && net.event_age_s < 30) {
+    message = eventText(net.event);
+  }
+  el.textContent = message;
+  el.dataset.tone = tone;
+}
+
+function renderSavedNetworks(net, currentSsid) {
+  const box = document.getElementById("net-saved");
+  const saved = net.saved || [];
+  const key = JSON.stringify(saved.map((s) => [s.ssid, s.src])) + "|" + currentSsid + "|" + net.serial;
+  if (key === netSavedKey) return;
+  netSavedKey = key;
+  clearChildren(box);
+  if (!saved.length) {
+    box.textContent = net.serial ? "--" : "-- (USB needed to read the list)";
+    return;
+  }
+  saved.forEach((s) => {
+    const chip = document.createElement("span");
+    chip.className = "net-chip";
+    chip.dataset.current = s.ssid === currentSsid ? "1" : "0";
+    const name = document.createElement("span");
+    name.textContent = s.ssid;
+    chip.appendChild(name);
+    if (s.src === "added") {
+      const del = document.createElement("button");
+      del.type = "button";
+      del.textContent = "×";
+      del.title = "Remove " + s.ssid;
+      del.setAttribute("aria-label", "Remove " + s.ssid);
+      del.addEventListener("click", async () => {
+        if (!confirmTwice("del:" + s.ssid, "Click × again to remove " + s.ssid)) return;
+        await wifiAction({ action: "delete", ssid: s.ssid }, "Removing " + s.ssid + "...");
+      });
+      chip.appendChild(del);
+    }
+    box.appendChild(chip);
+  });
+}
+
+function renderScanList(net, currentSsid) {
+  const list = document.getElementById("net-scan-list");
+  if (!netScanVisible) { list.hidden = true; return; }
+  list.hidden = false;
+  const fresh = typeof net.scan_age_s === "number" && net.scan_age_s * 1000 <= Date.now() - netScanRequestedAt + 1000;
+  const scan = fresh ? (net.scan || []) : null;
+  const key = JSON.stringify(scan) + "|" + currentSsid;
+  if (key === netScanKey) return;
+  netScanKey = key;
+  clearChildren(list);
+  if (!scan || !scan.length) {
+    const empty = document.createElement("div");
+    empty.className = "net-empty";
+    empty.textContent = scan ? "No networks found" : "Scanning...";
+    list.appendChild(empty);
+    return;
+  }
+  scan.slice().sort((a, b) => (b.rssi || -127) - (a.rssi || -127)).forEach((row) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "net-scan-row";
+    const name = document.createElement("span");
+    name.textContent = row.ssid || "(hidden)";
+    const signal = document.createElement("span");
+    signal.textContent = row.rssi + " dBm · " + rssiInfo(row.rssi).word;
+    const tag = document.createElement("span");
+    tag.className = "net-tag";
+    tag.textContent = row.ssid === currentSsid ? "CURRENT" : row.known ? "SAVED" : "ADD";
+    btn.append(name, signal, tag);
+    btn.addEventListener("click", () => { if (!row.known) openNetForm(row.ssid); });
+    list.appendChild(btn);
+  });
+}
+
+function openNetForm(ssid) {
+  const form = document.getElementById("net-form");
+  const ssidEl = document.getElementById("net-form-ssid");
+  const passEl = document.getElementById("net-form-pass");
+  form.hidden = false;
+  ssidEl.value = ssid || "";
+  passEl.value = "";
+  (ssid ? passEl : ssidEl).focus();
+}
+
+function closeNetForm() {
+  document.getElementById("net-form").hidden = true;
+  document.getElementById("net-form-ssid").value = "";
+  document.getElementById("net-form-pass").value = "";
+}
+
+function renderNetwork(state) {
+  const net = state.network;
+  if (!document.getElementById("net-section")) return;
+  const stateEl = document.getElementById("net-state");
+  if (!net) { stateEl.textContent = "UNAVAILABLE"; stateEl.dataset.state = "idle"; return; }
+  const live = net.live || {};
+  const stale = state.decision && state.decision.sensor_stale;
+  const wst = stale ? "no data" : (live.wst || (net.status && net.status.state) || "--");
+  stateEl.textContent = String(wst).toUpperCase();
+  stateEl.dataset.state = wst === "connected" ? "ok" : ["portal", "roaming", "connecting", "scanning", "no data"].includes(wst) ? "warn" : "idle";
+  const connected = wst === "connected";
+  text("net-ssid", live.ssid || "--");
+  const info = rssiInfo(connected ? live.rssi : null);
+  const bars = document.getElementById("net-bars");
+  bars.dataset.level = String(info.bars);
+  bars.dataset.weak = info.weak ? "1" : "0";
+  text("net-rssi", connected && typeof live.rssi === "number" ? live.rssi + " dBm · " + info.word : "--");
+  const source = { beacon: "auto-found", saved: "remembered", default: "fallback address" }[live.lapsrc] || "--";
+  text("net-laptop", live.lap ? live.lap + " · " + source : "--");
+  renderSavedNetworks(net, live.ssid);
+  const roamOn = live.roam === 1 || live.roam === true;
+  const last = net.status && net.status.last_switch && net.status.last_switch !== "none" ? " · last: " + net.status.last_switch : "";
+  text("net-roam", live.roam === undefined || live.roam === null ? "--" : roamOn ? "ON · " + (live.wsw || 0) + " switches" + last : "OFF");
+  document.getElementById("net-roam-toggle").setAttribute("aria-pressed", String(roamOn));
+  const portalOpen = live.portal === 1 || live.portal === true;
+  const portalOk = net.status ? net.status.portal_ok : null;
+  text("net-portal", portalOpen ? "OPEN · " + ((net.status && net.status.ap) || "WASP-SETUP") : portalOk === false ? "DISABLED · set SETUP_AP_PASS" : "CLOSED");
+  document.getElementById("net-setup").textContent = portalOpen ? "CLOSE SETUP" : "SETUP PAGE";
+  renderScanList(net, live.ssid);
+  renderNetNote(net);
+}
+
+function initNetwork() {
+  document.getElementById("net-scan").addEventListener("click", async () => {
+    if (await wifiAction({ action: "scan" }, "Scanning nearby networks...")) {
+      netScanVisible = true;
+      netScanRequestedAt = Date.now();
+      netScanKey = "";
+      if (latestState) renderNetwork(latestState);
+    }
+  });
+  document.getElementById("net-add").addEventListener("click", () => openNetForm(""));
+  document.getElementById("net-form-cancel").addEventListener("click", closeNetForm);
+  document.getElementById("net-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const ssidEl = document.getElementById("net-form-ssid");
+    const passEl = document.getElementById("net-form-pass");
+    const ssid = ssidEl.value.trim();
+    const password = passEl.value;
+    passEl.value = "";
+    if (!ssid) { setNetNote("Enter the hotspot name", "warn"); return; }
+    if (password && (password.length < 8 || password.length > 63)) { setNetNote("Password must be 8 to 63 characters", "warn"); return; }
+    if (await wifiAction({ action: "add", ssid, password }, "Saving " + ssid + "...")) closeNetForm();
+  });
+  document.getElementById("net-roam-toggle").addEventListener("click", async () => {
+    const live = (latestState && latestState.network && latestState.network.live) || {};
+    const on = !(live.roam === 1 || live.roam === true);
+    await wifiAction({ action: "roam", on }, on ? "Turning auto-switch on..." : "Turning auto-switch off...");
+  });
+  document.getElementById("net-setup").addEventListener("click", async () => {
+    const live = (latestState && latestState.network && latestState.network.live) || {};
+    if (live.portal === 1 || live.portal === true) {
+      await wifiAction({ action: "setup", on: false }, "Closing setup page...");
+      return;
+    }
+    if (!confirmTwice("setup", "Opens WASP-SETUP for 3 min. LAN pauses, USB keeps working. Click again to confirm.")) return;
+    await wifiAction({ action: "setup", on: true }, "Opening setup page...");
+  });
+}
 let eventFilter = "all";
 
 function text(id, value) {
@@ -510,6 +757,7 @@ function render(state) {
   renderEvents(state);
   renderStatus(state);
   renderLinks(state);
+  renderNetwork(state);
   renderFeed(state);
   syncIdle();
 }
@@ -630,6 +878,7 @@ WaspCam.init();
 initReport();
 initClock();
 initModeControls();
+initNetwork();
 initEventFilter();
 initShortcuts();
 window.addEventListener("wasp:layout", () => { if (latestState) renderEnv(latestState); });

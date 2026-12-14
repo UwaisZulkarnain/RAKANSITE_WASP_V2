@@ -4,7 +4,7 @@ WASP is a cheap, portable virtual OSH officer for construction sites. I use an X
 
 ## How it works
 
-The XIAO reads DHT11 temperature/humidity, MQ-2 gas and PIR motion every 2 seconds. It sends LAN-first data to the laptop, then uses serial as backup and Supabase as emergency cloud fallback. Source manager first-copy-wins logic removes duplicate samples and closes failover gaps. The laptop runs YOLO PPE detection on CUDA. One rulebook handles heat index, gas limits, primary/secondary PPE, tiers 1-4, deadband and clear delay. It drives voice warnings, alerts and the dashboard. A 2 Hz decision loop runs independently of camera frames.
+The XIAO reads DHT11 temperature/humidity, MQ-2 gas and PIR motion every 2 seconds. AUTO: LAN first, USB serial backup; cloud only when the Cloud copy box is ticked. Explicit CLOUD mode also sends to Supabase. Source manager first-copy-wins logic removes duplicate samples and closes failover gaps. The laptop runs YOLO PPE detection on CUDA. One rulebook handles heat index, gas limits, primary/secondary PPE, tiers 1-4, deadband and clear delay. It drives voice warnings, alerts and the dashboard. A 2 Hz decision loop runs independently of camera frames.
 
 Mode control supports AUTO, LAN, CLOUD and SERIAL, plus cloud copy.
 

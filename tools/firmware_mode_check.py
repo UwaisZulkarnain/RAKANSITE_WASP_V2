@@ -85,16 +85,18 @@ def report(name, passed, evidence):
 
 
 def main():
+    BASE = int(time.time()) - 1_765_000_000
+    print("BASE", BASE)
     results = []
     with serial.Serial(PORT, BAUD, timeout=0.25) as port:
         time.sleep(2)
         port.reset_input_buffer()
         try:
-            ack, seen = set_mode(port, "MODE CLOUD 0 5", "CLOUD")
+            ack, seen = set_mode(port, f"MODE CLOUD 0 {BASE + 5}", "CLOUD")
             samples, stable = collect_samples(port, "CLOUD", 5, 14)
             passed = ack is not None and stable
             results.append(passed)
-            report("a MODE CLOUD 0 5", passed, {"ack": ack or seen, "samples": samples})
+            report("a MODE CLOUD 0 BASE+5", passed, {"ack": ack or seen, "samples": samples})
 
             ack, seen = set_mode(port, "MODE AUTO 0 0", "AUTO")
             reset_ok = ack is not None
@@ -146,9 +148,13 @@ def main():
                     break
             passed = status is not None
             results.append(passed)
-            report("g slow STATUS line", passed, status or "no status response")
+            safe_status = None
+            if status is not None:
+                safe_status = {key: value for key, value in status.items() if key != "ssid"}
+                safe_status["ssid_set"] = bool(status.get("ssid"))
+            report("g slow STATUS line", passed, safe_status or "no status response")
         finally:
-            ack, evidence = set_mode(port, "MODE AUTO 0 0", "AUTO")
+            ack, evidence = set_mode(port, f"MODE AUTO 0 {BASE + 6}", "AUTO")
             report("restore AUTO copy=0", ack is not None, ack or evidence)
 
     print("SUMMARY {}/{} PASS".format(sum(results), len(results)))

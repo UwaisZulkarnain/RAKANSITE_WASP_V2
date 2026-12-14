@@ -83,6 +83,8 @@ class Config:
     groq_model: str
     report_hour: int
     th: Thresholds
+    beacon_enabled: bool = True
+    beacon_port: int = 47800
 
 
 def load_config() -> Config:
@@ -128,6 +130,8 @@ def load_config() -> Config:
         serial_baud=_env("WASP_SERIAL_BAUD", 115200, int),
         ingest_token=_env("WASP_INGEST_TOKEN", ""),
         cloud_enabled=_env("WASP_CLOUD", False, bool),
+        beacon_enabled=_env("WASP_BEACON", True, bool),
+        beacon_port=_env("WASP_BEACON_PORT", 47800, int),
         model_path=model_path,
         cv_conf=cv_conf,
         cv_imgsz=_env("WASP_CV_IMGSZ", 640, int),

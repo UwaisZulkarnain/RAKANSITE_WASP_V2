@@ -68,7 +68,29 @@
       </section></div></div>
       <div class="grid-stack-item" gs-id="links" gs-min-w="2" gs-min-h="4"><div class="grid-stack-item-content"><section class="panel links-panel">
         <div class="panel-header"><span class="panel-title">LINKS &amp; MODE</span><button class="panel-max" type="button" aria-label="Maximize panel" title="Maximize"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="12" height="12" rx="1"/><path d="M2 5.5h12"/></svg></button></div>
-        <div class="panel-body"><div class="link-chips"><span id="link-lan" class="link-chip" data-state="down">LAN DOWN</span><span id="link-serial" class="link-chip" data-state="down">SERIAL DOWN</span><span id="link-cloud" class="link-chip" data-state="down">CLOUD IDLE</span></div><div id="cloud-summary" class="cloud-summary">last upload -- · 0 sent</div><div class="mode-summary"><span id="mode-status">Actual AUTO (device default)</span><span id="mode-warning" hidden></span></div><div class="mode-controls"><div class="mode-buttons" role="group" aria-label="Device path mode"><button class="mode-button" type="button" data-mode="AUTO">AUTO</button><button class="mode-button" type="button" data-mode="LAN">LAN</button><button class="mode-button" type="button" data-mode="CLOUD">CLOUD</button><button class="mode-button" type="button" data-mode="SERIAL">SERIAL</button></div><label class="copy-control"><input id="copy-toggle" type="checkbox"><span id="copy-label">Cloud copy OFF</span></label><span id="copy-reason" class="copy-reason"></span></div></div>
+        <div class="panel-body"><div class="link-chips"><span id="link-lan" class="link-chip" data-state="down">LAN DOWN</span><span id="link-serial" class="link-chip" data-state="down">SERIAL DOWN</span><span id="link-cloud" class="link-chip" data-state="down">CLOUD IDLE</span></div><div id="cloud-summary" class="cloud-summary">last upload -- · 0 sent</div><div class="mode-summary"><span id="mode-status">Actual AUTO (device default)</span><span id="mode-warning" hidden></span></div><div class="mode-controls"><div class="mode-buttons" role="group" aria-label="Device path mode"><button class="mode-button" type="button" data-mode="AUTO">AUTO</button><button class="mode-button" type="button" data-mode="LAN">LAN</button><button class="mode-button" type="button" data-mode="CLOUD">CLOUD</button><button class="mode-button" type="button" data-mode="SERIAL">SERIAL</button></div><label class="copy-control" title="Send readings to Supabase. Off = nothing goes to the cloud (CLOUD mode always sends)."><input id="copy-toggle" type="checkbox"><span id="copy-label">Cloud copy OFF</span></label><span id="copy-reason" class="copy-reason"></span></div><div class="net-section" id="net-section">
+  <div class="net-head"><span class="net-title">NETWORK</span><span id="net-state" class="net-state">--</span></div>
+  <div class="net-row"><span class="net-label">Hotspot</span><span id="net-ssid" class="net-value">--</span></div>
+  <div class="net-row"><span class="net-label">Signal</span><span class="net-value"><span id="net-bars" class="net-bars" data-level="0"><i></i><i></i><i></i><i></i></span><span id="net-rssi">--</span></span></div>
+  <div class="net-row"><span class="net-label">Laptop</span><span id="net-laptop" class="net-value">--</span></div>
+  <div class="net-row"><span class="net-label">Saved</span><span id="net-saved" class="net-value net-saved">--</span></div>
+  <div class="net-row"><span class="net-label">Auto-switch</span><span id="net-roam" class="net-value">--</span></div>
+  <div class="net-row"><span class="net-label">Setup page</span><span id="net-portal" class="net-value">--</span></div>
+  <div class="net-actions">
+    <button class="tool" type="button" id="net-scan">SCAN</button>
+    <button class="tool" type="button" id="net-add">ADD NETWORK</button>
+    <button class="tool" type="button" id="net-roam-toggle" aria-pressed="true">AUTO-SWITCH</button>
+    <button class="tool" type="button" id="net-setup">SETUP PAGE</button>
+  </div>
+  <div id="net-note" class="net-note" role="status"></div>
+  <div id="net-scan-list" class="net-scan-list" hidden></div>
+  <form id="net-form" class="net-form" hidden autocomplete="off">
+    <input id="net-form-ssid" maxlength="32" placeholder="Hotspot name" autocomplete="off">
+    <input id="net-form-pass" type="password" maxlength="63" placeholder="Password (8+ characters)" autocomplete="new-password">
+    <button class="tool" type="submit">SAVE</button>
+    <button class="tool" type="button" id="net-form-cancel">CANCEL</button>
+  </form>
+</div></div>
       </section></div></div>
       <div class="grid-stack-item" gs-id="environment" gs-min-w="2" gs-min-h="5"><div class="grid-stack-item-content"><section class="panel environment-panel">
         <div class="panel-header"><span class="panel-title">ENVIRONMENT</span><span class="panel-meta">TRENDS · LAST 4 MIN</span><button class="panel-max" type="button" aria-label="Maximize panel" title="Maximize"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="12" height="12" rx="1"/><path d="M2 5.5h12"/></svg></button></div>
