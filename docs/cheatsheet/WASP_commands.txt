@@ -12,7 +12,10 @@ http://localhost:5000
 http://localhost:5000/?theme=site-light
 S cycles skins; T toggles light/dark.
 URL: ?skin=steel, ?theme=carbon-light, ?camfit=fit, ?fx=off
-Camera buttons: FIT and FX.
+FIT: whole frame with soft sides (default); FIT off: zoom on workers (max 20% cut, head kept).
+FX: moving effects.
+tools\look_fix_check.py (needs the user's backend and someone in view).
+tools\fit_rows.py (measures Camera Focus row splits; needs the backend).
 
 FIRMWARE
 C:\Users\uwais\.platformio\penv\Scripts\platformio.exe -d firmware\xiao_sensor_node run

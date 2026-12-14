@@ -11,16 +11,25 @@
     return { s, ox: (cw - iw * s) / 2, oy: (ch - ih * s) / 2 };
   }
 
-  // Cover the canvas and centre on focus {x, y} (image px) without showing an empty edge.
-  function fillView(cw, ch, iw, ih, focus) {
-    const s = Math.max(cw / iw, ch / ih);
+  // Place one axis: centre when the image is smaller than the view, else follow the focus and
+  // keep the focus box start (head) at least 8 px inside, then clamp so no empty edge shows.
+  function place(view, size, focusPx, startPx) {
+    if (size <= view) return (view - size) / 2;
+    let o = view / 2 - focusPx;
+    if (startPx !== null && startPx + o < 8) o = 8 - startPx;
+    return clamp(o, view - size, 0);
+  }
+
+  // Zoom in on the focus. maxCrop caps how much of the frame may be cut (0.2 = at least 80 % stays
+  // visible on each axis); leftover space becomes side bars. Without maxCrop it covers the canvas.
+  function fillView(cw, ch, iw, ih, focus, maxCrop) {
+    const cover = Math.max(cw / iw, ch / ih);
+    const fit = Math.min(cw / iw, ch / ih);
+    const s = maxCrop > 0 && maxCrop < 1 ? Math.min(cover, fit / (1 - maxCrop)) : cover;
     const fx = focus ? focus.x : iw / 2;
     const fy = focus ? focus.y : ih / 2;
-    return {
-      s,
-      ox: clamp(cw / 2 - fx * s, cw - iw * s, 0),
-      oy: clamp(ch / 2 - fy * s, ch - ih * s, 0),
-    };
+    const top = focus && typeof focus.top === "number" ? focus.top * s : null;
+    return { s, ox: place(cw, iw * s, fx * s, null), oy: place(ch, ih * s, fy * s, top) };
   }
 
   function union(boxes) {
@@ -34,10 +43,17 @@
   }
 
   // Workers with a violation win the frame; otherwise everyone; nobody -> null (image centre).
+  // Aim at the upper body (head, vest, hands) and report the box top so the head is never cut.
   function focusFor(workers) {
     const alarm = workers.filter((w) => w.level === "alarm").map((w) => w.box);
     const box = union(alarm.length ? alarm : workers.map((w) => w.box));
-    return box ? { x: (box[0] + box[2]) / 2, y: (box[1] + box[3]) / 2 } : null;
+    if (!box) return null;
+    return { x: (box[0] + box[2]) / 2, y: box[1] + (box[3] - box[1]) * 0.3, top: box[1] };
+  }
+
+  // True when the drawn frame leaves part of the canvas uncovered (letterbox or capped zoom).
+  function hasBars(view, cw, ch, iw, ih) {
+    return view.ox > 0.5 || view.oy > 0.5 || iw * view.s < cw - 0.5 || ih * view.s < ch - 0.5;
   }
 
   // Exponential approach. tau in ms; tau <= 0 jumps straight to the target.
@@ -98,7 +114,7 @@
     return { x: nx, y: ny };
   }
 
-  const api = { clamp, fitView, fillView, union, focusFor, ease, easeView, settleTarget, toScreen, offscreenAnchor, glide };
+  const api = { clamp, fitView, fillView, place, union, focusFor, hasBars, ease, easeView, settleTarget, toScreen, offscreenAnchor, glide };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.WASPCamView = api;
 })(typeof window !== "undefined" ? window : globalThis);

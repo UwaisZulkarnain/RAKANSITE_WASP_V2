@@ -37,7 +37,8 @@ t("violating workers win the focus", () => {
     { id: 2, box: [500, 300, 600, 400], level: "alarm" },
   ]);
   near(f.x, 550);
-  near(f.y, 350);
+  near(f.y, 330);
+  near(f.top, 300);
   assert.strictEqual(V.focusFor([]), null);
 });
 
@@ -81,6 +82,32 @@ t("glide smooths and resets after a gap", () => {
   assert.ok(p.x > 0 && p.x < 100);
   const q = V.glide(store, 7, 300, 0, 2000, 70);
   near(q.x, 300);
+});
+
+t("capped zoom keeps at least 80 % of the frame and leaves side bars", () => {
+  const v = V.fillView(1100, 480, 640, 480, null, 0.2);
+  near(v.s, 1.25);
+  assert.ok(480 / (480 * v.s) >= 0.8 - 1e-9);
+  near(v.ox, (1100 - 640 * v.s) / 2);
+  assert.ok(V.hasBars(v, 1100, 480, 640, 480));
+});
+
+t("capped zoom never exceeds plain cover", () => {
+  const v = V.fillView(800, 600, 640, 480, null, 0.2);
+  near(v.s, 1.25);
+  assert.ok(!V.hasBars(v, 800, 600, 640, 480));
+});
+
+t("head stays in view when zoomed on a tall worker", () => {
+  const f = V.focusFor([{ id: 1, box: [200, 20, 420, 470], level: "alarm" }]);
+  const v = V.fillView(1100, 480, 640, 480, f, 0.2);
+  assert.ok(f.top * v.s + v.oy >= 8 - 1e-9);
+  assert.ok(v.oy <= 0 && v.oy >= 480 - 480 * v.s);
+});
+
+t("fit view reports bars on a wide panel", () => {
+  assert.ok(V.hasBars(V.fitView(1100, 480, 640, 480), 1100, 480, 640, 480));
+  assert.ok(!V.hasBars(V.fitView(640, 480, 640, 480), 640, 480, 640, 480));
 });
 
 console.log(`camera_view: ${n}/${n} passed`);

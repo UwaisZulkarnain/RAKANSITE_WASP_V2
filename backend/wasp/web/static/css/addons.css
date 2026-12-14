@@ -12,6 +12,4 @@
 .skin-select option { color: #111111; background: #ffffff; }
 .skin-select:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 
-.cam-tool { height: 24px; min-width: 36px; padding: 0 8px; color: var(--text-dim); background: transparent; border: 1px solid var(--line); border-radius: var(--radius); font: 600 12px var(--font-ui); letter-spacing: .5px; cursor: pointer; }
-.cam-tool[aria-pressed="true"] { color: var(--text); border-color: var(--text); }
-.cam-tool:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+

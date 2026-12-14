@@ -182,6 +182,43 @@
     ctx.restore();
   }
 
+  // Soft, dimmed, blurred copy of the frame behind it, so letterbox bars never look empty.
+  // cache: {} owned by the caller; key changes once per new frame (e.g. its arrival time).
+  function drawAmbient(ctx, img, iw, ih, cw, ch, cache, key) {
+    const sw = 24;
+    const sh = Math.max(1, Math.round((sw * ih) / iw));
+    if (!cache.small || cache.small.height !== sh) {
+      cache.small = document.createElement("canvas");
+      cache.small.width = sw;
+      cache.small.height = sh;
+      cache.mid = document.createElement("canvas");
+      cache.mid.width = sw * 4;
+      cache.mid.height = sh * 4;
+      cache.key = null;
+    }
+    if (cache.key !== key) {
+      const a = cache.small.getContext("2d");
+      a.imageSmoothingEnabled = true;
+      a.imageSmoothingQuality = "high";
+      a.drawImage(img, 0, 0, sw, sh);
+      const b = cache.mid.getContext("2d");
+      b.imageSmoothingEnabled = true;
+      b.imageSmoothingQuality = "high";
+      b.drawImage(cache.small, 0, 0, cache.mid.width, cache.mid.height);
+      cache.key = key;
+    }
+    const s = Math.max(cw / iw, ch / ih) * 1.08;
+    const w = iw * s;
+    const h = ih * s;
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(cache.mid, (cw - w) / 2, (ch - h) / 2, w, h);
+    ctx.fillStyle = "rgba(0,0,0,0.55)";
+    ctx.fillRect(0, 0, cw, ch);
+    ctx.restore();
+  }
+
   function needsFrames(state, now, opts) {
     if (!opts.fx) return false;
     return Boolean(opts.alarm || opts.missing || acquiring(state, now));
@@ -198,6 +235,7 @@
     drawAcquire,
     drawOffscreen,
     drawOSD,
+    drawAmbient,
     needsFrames,
     rgba,
   };
