@@ -219,6 +219,7 @@
         label.textContent = String(m);
         svg.appendChild(label);
       });
+      svg.appendChild(svgEl("circle", { class: "g-forecast", cx: GAUGE.cx, cy: GAUGE.cy - GAUGE.r, r: 9 }));
       svg.appendChild(svgEl("circle", { class: "g-marker", cx: GAUGE.cx, cy: GAUGE.cy - GAUGE.r, r: 10 }));
       const value = svgEl("text", { class: "g-value", x: GAUGE.cx, y: GAUGE.cy - 14, "text-anchor": "middle" });
       svg.appendChild(value);
@@ -232,6 +233,16 @@
       marker.style.transform = "rotate(" + (-90 + t * 180).toFixed(1) + "deg)";
     }
     value.textContent = heat === null ? "-- C" : heat.toFixed(1) + " C";
+    const ghost = svg.querySelector(".g-forecast");
+    const adv = s.advisory;
+    const next = adv && adv.ready && adv.heat && typeof adv.heat.in5 === "number" ? adv.heat.in5 : null;
+    if (ghost) {
+      ghost.style.display = next === null ? "none" : "";
+      if (next !== null) {
+        const t = Math.max(0, Math.min(1, (next - GAUGE.min) / (GAUGE.max - GAUGE.min)));
+        ghost.style.transform = "rotate(" + (-90 + t * 180).toFixed(1) + "deg)";
+      }
+    }
     svg.setAttribute("aria-label", "Heat index " + value.textContent);
   }
 

@@ -1,0 +1,70 @@
+/* Edge AI: the XIAO's on-device models (anomaly + 5 min forecasts).
+   Blue is the AI identity colour: advisory information, kept apart from the alarm colours (ISA-101 / ISA-18.2).
+   Outlined = predicted or advisory; filled stays for real rule alarms. */
+:root { --ai: #58b6df; }
+:root[data-theme$="-light"] { --ai: #0b678e; }
+
+.ai-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; border: 1px solid var(--line); color: var(--text-faint); font: 600 12px var(--font-ui); letter-spacing: .5px; white-space: nowrap; }
+.ai-chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.ai-chip b { font: 600 12px var(--font-num); font-variant-numeric: tabular-nums; }
+.ai-chip[data-state="ready"], .ai-chip[data-state="sim"] { border-color: var(--ai); color: var(--ai); }
+.ai-chip[data-state="warming"] { border-style: dashed; border-color: var(--ai); color: var(--text-dim); }
+.ai-chip[data-state="alert"] { border-color: var(--warn); color: var(--warn-num); }
+
+/* Decision panel: RULES decide | EDGE AI predicts */
+.decision-panel { container: decision / inline-size; }
+.dec-rules { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.dec-col-label { display: none; color: var(--text-faint); font: 600 11px var(--font-ui); letter-spacing: 1px; }
+.dec-ai { display: none; min-width: 0; }
+.ai-compact { display: flex; flex-wrap: wrap; gap: 4px; }
+.ai-compact:empty { display: none; }
+.ai-head-strip { flex-wrap: nowrap; min-width: 0; margin: 0 auto 0 10px; overflow: hidden; }
+.adv-chip[data-kind="ai"] { border-color: var(--ai); color: var(--ai); }
+.adv-chip[data-kind="ai-off"] { border-style: dashed; color: var(--text-faint); }
+
+@container decision (min-width: 600px) {
+  .decision-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 14px; align-items: start; }
+  .dec-col-label { display: block; }
+  .dec-ai { display: block; border-left: 1px solid var(--line); padding-left: 14px; }
+  .ai-full { display: grid; gap: 7px; }
+  .ai-head-strip { display: none; }
+}
+
+.ai-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ai-title { color: var(--ai); font: 600 13px var(--font-ui); letter-spacing: 1.5px; }
+.ai-sub { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text-faint); font: 600 11px var(--font-ui); letter-spacing: 1px; }
+.ai-status { padding: 1px 6px; border: 1px solid var(--line); color: var(--text-faint); font: 600 11px var(--font-num); letter-spacing: .4px; white-space: nowrap; }
+.ai-status[data-state="ready"], .ai-status[data-state="sim"] { border-color: var(--ai); color: var(--ai); }
+.ai-status[data-state="warming"] { border-style: dashed; border-color: var(--ai); color: var(--text-dim); }
+
+.ai-row { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 22px; }
+.ai-label { color: var(--text-dim); font: 600 11px var(--font-ui); letter-spacing: .8px; white-space: nowrap; }
+.ai-val { padding: 1px 6px; border: 1px solid transparent; color: var(--text-dim); font: 600 11px var(--font-num); letter-spacing: .4px; white-space: nowrap; }
+.ai-row[data-state="alert"] .ai-val, .ai-row[data-state="medium"] .ai-val { border: 1px dashed var(--warn); color: var(--warn-num); }
+.ai-row[data-state="high"] .ai-val { border: 1px dashed var(--alarm); color: var(--alarm); }
+
+.ai-meter { position: relative; height: 8px; background: color-mix(in srgb, var(--text-faint) 22%, transparent); }
+.ai-fill { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--ai); transition: width .4s ease; }
+.ai-row[data-state="alert"] .ai-fill { background: var(--warn); }
+.ai-limit { position: absolute; top: -3px; bottom: -3px; left: 70%; width: 2px; background: var(--text-dim); }
+
+.ai-fc { display: flex; align-items: baseline; gap: 8px; min-width: 0; overflow: hidden; color: var(--text-dim); font: 600 12px var(--font-num); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ai-fc b { color: var(--text); font: 600 16px var(--font-num); }
+.ai-fc .ai-next { color: var(--ai); }
+.ai-row[data-state="medium"] .ai-next { color: var(--warn-num); }
+.ai-row[data-state="high"] .ai-next { color: var(--alarm); }
+.ai-dir { display: inline-block; width: 0; height: 0; border: 5px solid transparent; align-self: center; }
+.ai-dir[data-dir="up"] { border-bottom: 7px solid currentColor; border-top-width: 0; }
+.ai-dir[data-dir="down"] { border-top: 7px solid currentColor; border-bottom-width: 0; }
+.ai-dir[data-dir="flat"] { width: 10px; height: 2px; border: 0; background: currentColor; }
+
+.ai-foot { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text-dim); font: 500 12px var(--font-ui); }
+.ai-foot b { color: var(--ai); font-weight: 600; }
+
+/* Showcase ribbon and Rails: compact strip */
+.sc-ai { margin-top: 4px; }
+.sc-ribbon .adv-chip[data-kind="ai"] { border-color: #fff; border-style: solid; color: #fff; }
+
+/* Showcase heat gauge: where the XIAO says the heat index will be in 5 min */
+.g-forecast { fill: none; stroke: var(--ai); stroke-width: 3; stroke-dasharray: 4 3; transform-origin: 120px 120px; transform-box: view-box; transition: transform .5s ease; }
+@media (prefers-reduced-motion: reduce) { .ai-fill, .g-forecast { transition: none; } }

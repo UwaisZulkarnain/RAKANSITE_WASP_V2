@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="/static/css/skins.css">
   <link rel="stylesheet" href="/static/css/addons.css">
   <link rel="stylesheet" href="/static/css/views.css">
+  <link rel="stylesheet" href="/static/css/edge_ai.css">
   <script src="/static/vendor/gridstack/gridstack-all.js" defer></script>
   <script src="/static/js/camera_view.js" defer></script>
   <script src="/static/js/camera_fx.js" defer></script>
@@ -23,6 +24,7 @@
   <script src="/static/js/layout.js" defer></script>
   <script src="/static/js/app.js" defer></script>
   <script src="/static/js/views.js" defer></script>
+  <script src="/static/js/edge_ai.js" defer></script>
 </head>
 <body data-risk="LOW">
 <div class="app">
@@ -36,6 +38,7 @@
     <div class="header-right">
       <div id="comm-chip" class="comm-chip"><i></i><span>NO DATA</span></div>
       <div id="cam-chip" class="cam-chip">CAM OFF</div>
+      <div id="ai-chip" class="ai-chip" data-state="offline" title="Edge AI on the XIAO: anomaly detection and 5 min heat/gas forecasts, every 10 s, on the device">EDGE AI <b id="ai-chip-state">OFFLINE</b></div>
       <div id="sim-chip" class="sim-chip" hidden title="Site replay: simulated site data played through the XIAO's real edge models">SIM <b id="sim-clock">--:--</b></div>
       <div id="clock" class="clock">--:--:--</div>
       <select id="view-select" class="skin-select" aria-label="Layout" title="Layout (L)">
@@ -93,8 +96,8 @@
         </section>
       </div></div>
       <div class="grid-stack-item" gs-id="decision" gs-min-w="2" gs-min-h="3"><div class="grid-stack-item-content"><section class="panel decision-panel">
-        <div class="panel-header"><span class="panel-title">DECISION</span><button class="panel-max" type="button" aria-label="Maximize panel" title="Maximize"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="12" height="12" rx="1"/><path d="M2 5.5h12"/></svg></button></div>
-        <div class="panel-body decision-body"><div class="decision-top"><div id="decision-risk" class="decision-risk">LOW</div><div class="decision-meta"><span id="decision-tier" class="decision-tier">TIER 1</span><span>RULES</span><span id="clear-countdown" hidden></span></div></div><div class="decision-parts"><span class="decision-part">ENV <span id="env-risk" class="risk-badge" data-risk="LOW">LOW</span></span><span class="decision-part">VISION <span id="vision-risk" class="risk-badge" data-risk="LOW">LOW</span></span></div><div id="decision-reasons" class="decision-reasons"></div><div class="advisory" data-advisory aria-live="polite"></div><div id="last-voice" class="small-line">Voice: none</div></div>
+        <div class="panel-header"><span class="panel-title">DECISION</span><span class="ai-compact ai-head-strip" data-ai-compact data-ai-max="2"></span><button class="panel-max" type="button" aria-label="Maximize panel" title="Maximize"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="12" height="12" rx="1"/><path d="M2 5.5h12"/></svg></button></div>
+        <div class="panel-body decision-body"><div class="dec-rules"><div class="dec-col-label">RULES &middot; DECIDE</div><div class="decision-top"><div id="decision-risk" class="decision-risk">LOW</div><div class="decision-meta"><span id="decision-tier" class="decision-tier">TIER 1</span><span>RULES</span><span id="clear-countdown" hidden></span></div></div><div class="decision-parts"><span class="decision-part">ENV <span id="env-risk" class="risk-badge" data-risk="LOW">LOW</span></span><span class="decision-part">VISION <span id="vision-risk" class="risk-badge" data-risk="LOW">LOW</span></span></div><div id="decision-reasons" class="decision-reasons"></div><div id="last-voice" class="small-line">Voice: none</div></div><div class="dec-ai" aria-live="polite"><div class="ai-full" data-ai-full><div class="ai-head"><span class="ai-title">EDGE AI</span><span class="ai-sub">ON THE XIAO &middot; NOW &#9656; IN 5 MIN</span><span class="ai-status" data-ai="status" data-state="offline">OFFLINE</span></div><div class="ai-row" data-ai="anom-row"><span class="ai-label">ANOMALY</span><span class="ai-meter"><i class="ai-fill" data-ai="anom-fill"></i><i class="ai-limit" title="Anomaly limit"></i></span><span class="ai-val" data-ai="anom-state">--</span></div><div class="ai-row" data-ai="heat-row"><span class="ai-label">HEAT INDEX</span><span class="ai-fc"><b data-ai="heat-now">--</b><i class="ai-dir" data-ai="heat-dir" data-dir="flat"></i><b class="ai-next" data-ai="heat-in5">--</b></span><span class="ai-val" data-ai="heat-warn">--</span></div><div class="ai-row" data-ai="gas-row"><span class="ai-label">GAS</span><span class="ai-fc"><b data-ai="gas-now">--</b><i class="ai-dir" data-ai="gas-dir" data-dir="flat"></i><b class="ai-next" data-ai="gas-in5">--</b></span><span class="ai-val" data-ai="gas-warn">--</span></div><div class="ai-foot" data-ai="foot">--</div></div></div></div>
       </section></div></div>
       <div class="grid-stack-item" gs-id="links" gs-min-w="2" gs-min-h="4"><div class="grid-stack-item-content"><section class="panel links-panel">
         <div class="panel-header"><span class="panel-title">LINKS &amp; MODE</span><button class="panel-max" type="button" aria-label="Maximize panel" title="Maximize"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="12" height="12" rx="1"/><path d="M2 5.5h12"/></svg></button></div>
@@ -189,7 +192,7 @@
   <div class="sv">
     <section class="sc-ribbon" data-risk="NONE" aria-live="polite">
       <div class="sc-risk"><span class="sc-word" data-bind="risk">--</span><span class="sc-tier" data-bind="tier"></span></div>
-      <div class="sc-msg"><span class="sc-message" data-bind="message">Waiting for data</span><span class="sc-reasons" data-bind="reasons"></span><span class="advisory sc-advisory" data-advisory></span></div>
+      <div class="sc-msg"><span class="sc-message" data-bind="message">Waiting for data</span><span class="sc-reasons" data-bind="reasons"></span><span class="ai-compact sc-ai" data-ai-compact></span></div>
       <div class="sc-parts"><span class="sc-part">ENV <b class="risk-badge" data-bind="env" data-risk="LOW">--</b></span><span class="sc-part">VISION <b class="risk-badge" data-bind="vision" data-risk="LOW">--</b></span><span class="sc-clear" data-bind="clear"></span></div>
       <div class="sc-safe" data-bind-alarm="safe"><span class="sc-safe-label" data-bind="safe-label">WORKING SAFE FOR</span><span class="sc-safe-time" data-bind="safe">--:--:--</span><span class="sc-safe-best" data-bind="safe-best"></span></div>
       <div class="sc-clock" data-bind="clock">--:--:--</div>

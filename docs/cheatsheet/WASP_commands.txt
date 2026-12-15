@@ -27,9 +27,9 @@ tools\look_fix_check.py (needs the user's backend and someone in view).
 tools\fit_rows.py (measures Camera Focus row splits; needs the backend).
 
 FIRMWARE
-C:\Users\uwais\.platformio\penv\Scripts\platformio.exe -d firmware\xiao_sensor_node run
-C:\Users\uwais\.platformio\penv\Scripts\platformio.exe -d firmware\xiao_sensor_node run --target upload
-C:\Users\uwais\.platformio\penv\Scripts\platformio.exe -d firmware\xiao_sensor_node device monitor --port COM10 --baud 115200
+C:\Users\uwais\.platformio\penv\Scripts\platformio.exe run -d firmware\xiao_sensor_node
+C:\Users\uwais\.platformio\penv\Scripts\platformio.exe run -d firmware\xiao_sensor_node --target upload
+C:\Users\uwais\.platformio\penv\Scripts\platformio.exe device monitor --port COM10 --baud 115200
 
 TESTS
 .\.venv\Scripts\python.exe -m compileall -q backend

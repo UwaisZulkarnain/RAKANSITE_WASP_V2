@@ -18,7 +18,8 @@ XIAO sensor node -> LAN / serial / cloud -> source manager -> Store -> 2 Hz deci
 | `backend/wasp/reports/` | Daily and on-demand PDF/text reports |
 | `backend/wasp/web/` | Flask API and Site HMI |
 | `firmware/xiao_sensor_node/src/wasp_ml.h` | On-device anomaly score, heat and gas forecasts, site replay |
-| `backend/wasp/decision/advisory.py` | Turns the XIAO's ML fields into advisory early warnings (never changes the decision) |
+| `backend/wasp/decision/advisory.py` | Turns the XIAO's ML fields into advisory early warnings, model status and lead time (never changes the decision) |
+| `backend/wasp/web/static/js/edge_ai.js` | EDGE AI half of the Decision panel, header chip and compact strips |
 | `backend/wasp/ml_log.py` | Per-sample CSV log for retraining (`data/ml/`) |
 | `ml/` | Simulator, training and C export for the edge models |
 | `backend/wasp/web/insights.py` | Read-only site insights: risk timeline (rebuilt from the decision log on start), safe time, PPE compliance, alarm counts, alert snapshots |

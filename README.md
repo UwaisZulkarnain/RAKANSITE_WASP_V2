@@ -28,7 +28,7 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
 Copy-Item .env.example .env
 Copy-Item firmware\xiao_sensor_node\src\secrets.example.h firmware\xiao_sensor_node\src\secrets.h
-C:\Users\uwais\.platformio\penv\Scripts\platformio.exe -d firmware\xiao_sensor_node run --target upload
+C:\Users\uwais\.platformio\penv\Scripts\platformio.exe run -d firmware\xiao_sensor_node --target upload
 .\.venv\Scripts\python.exe backend\main.py
 ```
 
@@ -55,7 +55,7 @@ For the faster fallback, set `WASP_MODEL=computer_vision/wasp_ppe5_yolo26n/ppe5_
 
 ## Edge ML
 
-The XIAO runs its own models: an anomaly detector that flags readings that don't look like a normal site (even below the alarm lines) and 5 minute forecasts for heat index and gas. The dashboard shows them as advisory chips (ML ANOMALY, HEAT HIGH IN 4 MIN) and draws the forecast on the trend charts. The rules still make every decision, so if the ML ever gets it wrong, the alarms don't change. SITE REPLAY (`R`) plays a simulated 4 hour site day through the real on-board models for demos. Training, data and results are in `ml/README.md`.
+The XIAO runs its own models: an anomaly detector that flags readings that don't look like a normal site (even below the alarm lines) and 5 minute forecasts for heat index and gas. The Decision panel shows both halves of the brain side by side: RULES (what WASP decides) and EDGE AI (what the XIAO predicts: anomaly meter, heat and gas now vs in 5 min, and how many minutes the AI warned before the rules). The header shows the EDGE AI status, the trend charts and the Showcase heat gauge show the 5 minute forecast. The rules still make every decision, so if the ML ever gets it wrong, the alarms don't change. SITE REPLAY (`R`) plays a simulated 4 hour site day through the real on-board models for demos. Training, data and results are in `ml/README.md`.
 
 ## CV checking
 

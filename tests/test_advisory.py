@@ -144,3 +144,35 @@ def test_api_sim_and_ingest_reply(monkeypatch):
     assert client.post("/ingest", json=[{"seq": 1}]).get_json()["sim"] == 0
     assert client.post("/api/sim", json={"on": True}).get_json() == {"requested": True, "actual": False}
     assert client.post("/ingest", json=[{"seq": 2}]).get_json()["sim"] == 1
+
+
+def test_status_and_warm_up_countdown():
+    adv = Advisory(FakeStore(), FakeDb(), TH)
+    warming = adv.update(sample(1, ml=0, uptime_s=200))
+    assert warming["status"] == "warming" and warming["warm_s"] == 230
+    assert adv.update(sample(2))["status"] == "ready"
+    assert adv.update(sample(3, age_s=60.0))["status"] == "offline"
+
+
+def test_lead_time_when_a_forecast_comes_true():
+    t = [1000.0]
+    store = FakeStore()
+    adv = Advisory(store, FakeDb(), TH, clock=lambda: t[0])
+    for seq in range(1, 4):
+        t[0] += 2
+        adv.update(sample(seq, gas_raw=2100, g5=2400))
+    t[0] += 240
+    adv.update(sample(10, gas_raw=2300, g5=2500))
+    lead = adv.current()["lead"]
+    assert lead["what"] == "gas" and lead["level"] == "MEDIUM" and 4.0 <= lead["lead_min"] <= 4.2
+    assert adv.current()["today"]["leads"] == 1
+
+
+def test_anomaly_limit_is_read_from_the_model_header(tmp_path):
+    from wasp.decision.advisory import read_threshold
+
+    header = tmp_path / "wasp_ml_model.h"
+    header.write_text("static const float WASP_ANOM_THRESHOLD = 706.312f;\n", encoding="utf-8")
+    assert read_threshold(header) == 706.312
+    assert read_threshold(tmp_path / "missing.h") is None
+    assert Advisory(FakeStore(), FakeDb(), TH).threshold is not None

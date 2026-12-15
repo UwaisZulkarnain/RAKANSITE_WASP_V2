@@ -52,6 +52,9 @@ def main():
         state = wait_for(base, lambda s: (s.get("sensor") or {}).get("sim") == 1, 30, "XIAO did not enter SITE REPLAY")
         state = wait_for(base, lambda s: (s.get("advisory") or {}).get("ready"), 40, "models did not warm up in replay")
         rep["replay_started_at"] = state["advisory"].get("sim_time")
+        rep["status"] = state["advisory"].get("status")
+        if rep["status"] != "ready" or "today" not in state["advisory"]:
+            rep["failures"].append("advisory has no status/today fields: restart the backend so it loads the new code")
         seen = {"anomaly": False, "heat_in5": None, "gas_in5": None, "times": []}
         end = time.time() + 120
         while time.time() < end and not seen["anomaly"]:
